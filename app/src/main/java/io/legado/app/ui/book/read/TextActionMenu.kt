@@ -213,6 +213,15 @@ class TextActionMenu(private val context: Context, private val callBack: CallBac
     private fun onMenuItemSelected(item: MenuItemImpl) {
         when (item.itemId) {
             R.id.menu_copy -> context.sendToClip(callBack.selectedText)
+            R.id.menu_translate -> {
+                (context as? androidx.fragment.app.FragmentActivity)?.let { activity ->
+                    io.legado.app.ui.widget.dialog.TranslateDialog.show(
+                        activity.supportFragmentManager,
+                        callBack.selectedText
+                    )
+                    dismiss()
+                }
+            }
             R.id.menu_share_str -> context.share(callBack.selectedText)
             R.id.menu_browser -> {
                 kotlin.runCatching {

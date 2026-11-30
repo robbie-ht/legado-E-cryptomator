@@ -3,6 +3,9 @@ package io.legado.app.ui.vault
 import android.os.Bundle
 import android.view.inputmethod.EditorInfo
 import androidx.activity.addCallback
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
@@ -15,6 +18,7 @@ import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import io.legado.app.utils.visible
+import io.legado.app.vault.VaultBiometric
 import io.legado.app.vault.VaultSession
 import io.legado.app.vault.VaultGate
 import io.legado.app.vault.VaultStorage
@@ -53,6 +57,131 @@ class UnlockActivity : BaseActivity<ActivityUnlockBinding>() {
         onBackPressedDispatcher.addCallback(this) {
             moveTaskToBack(true)
         }
+        initBiometric()
+    }
+
+    // ---------------------------------------------------------------- 指纹解锁
+
+    private val biometricPrompt by lazy {
+        BiometricPrompt(
+            this,
+            ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    val cipher = result.cryptoObject?.cipher ?: return
+                    val pendingAction = biometricAction
+                    biometricAction = null
+                    if (pendingAction == ACTION_ENABLE) {
+                        val key = runCatching { VaultSession.requireKey() }.getOrNull()
+                        if (key != null && VaultBiometric.saveKey(cipher, key)) {
+                            toastOnUi(R.string.vault_biometric_done)
+                            updateBiometricButton()
+                        } else {
+                            showError(getString(R.string.vault_biometric_failed))
+                        }
+                    } else {
+                        val key = VaultBiometric.loadKey(cipher)
+                        if (key != null && VaultSession.unlockWithKey(key)) {
+                            onUnlocked()
+                        } else {
+                            showError(getString(R.string.vault_biometric_failed))
+                        }
+                    }
+                }
+
+                override fun onAuthenticationError(code: Int, msg: CharSequence) {
+                    biometricAction = null
+                    if (code != BiometricPrompt.ERROR_NEGATIVE_BUTTON &&
+                        code != BiometricPrompt.ERROR_USER_CANCELED &&
+                        code != BiometricPrompt.ERROR_CANCELED
+                    ) {
+                        showError(msg.toString())
+                    }
+                }
+            }
+        )
+    }
+
+    private var biometricAction: Int? = ACTION_UNLOCK
+
+    private fun canUseBiometric(): Boolean {
+        return BiometricManager.from(this)
+            .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
+                BiometricManager.BIOMETRIC_SUCCESS
+    }
+
+    private fun initBiometric() {
+        updateBiometricButton()
+        binding.tvVaultBiometric.setOnClickListener {
+            if (VaultBiometric.isEnabled()) {
+                authenticateBiometric(ACTION_UNLOCK)
+            } else {
+                enableBiometric()
+            }
+        }
+        // 已启用指纹且在解锁页, 直接拉起验证
+        if (!isSetup && VaultBiometric.isEnabled() && canUseBiometric()) {
+            binding.root.postDelayed({ authenticateBiometric(ACTION_UNLOCK) }, 300)
+        }
+    }
+
+    private fun updateBiometricButton() {
+        // 只有已启用指纹时才在解锁页显示入口; 启用动作在密码解锁成功后询问
+        binding.tvVaultBiometric.visible(canUseBiometric() && VaultBiometric.isEnabled())
+        binding.tvVaultBiometric.setText(R.string.vault_biometric_action)
+    }
+
+    private fun authenticateBiometric(action: Int) {
+        if (!canUseBiometric()) {
+            toastOnUi(R.string.vault_biometric_unavailable)
+            return
+        }
+        val cipher = if (action == ACTION_ENABLE) {
+            VaultBiometric.createEncryptCipher()
+        } else {
+            VaultBiometric.createDecryptCipher()
+        }
+        if (cipher == null) {
+            showError(getString(R.string.vault_biometric_failed))
+            return
+        }
+        biometricAction = action
+        biometricPrompt.authenticate(
+            BiometricPrompt.PromptInfo.Builder()
+                .setTitle(getString(R.string.vault_biometric_title))
+                .setSubtitle(getString(R.string.vault_biometric_desc))
+                .setNegativeButtonText(getString(R.string.cancel))
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                .build(),
+            BiometricPrompt.CryptoObject(cipher)
+        )
+    }
+
+    /** 解密成功后续流程(进书架) */
+    private fun onUnlocked() {
+        binding.tvVaultHint.text = ""
+        (application as? io.legado.app.App)?.initDataLayer()
+        startVaultMaintenance(this@UnlockActivity)
+        val pendingIntent = VaultGate.takePendingExternalIntent()
+        if (pendingIntent != null) {
+            startActivity(pendingIntent)
+        } else {
+            startActivity<WelcomeActivity>()
+        }
+        finish()
+    }
+
+    private fun enableBiometric() {
+        if (!canUseBiometric()) {
+            toastOnUi(R.string.vault_biometric_unavailable)
+            return
+        }
+        authenticateBiometric(ACTION_ENABLE)
+    }
+
+    private companion object {
+        const val ACTION_UNLOCK = 0
+        const val ACTION_ENABLE = 1
     }
 
     private fun submit() {
@@ -92,17 +221,7 @@ class UnlockActivity : BaseActivity<ActivityUnlockBinding>() {
             binding.btnVaultUnlock.isEnabled = true
             val success = result.getOrDefault(false)
             if (success) {
-                binding.tvVaultHint.text = ""
-                (application as? io.legado.app.App)?.initDataLayer()
-                startVaultMaintenance(this@UnlockActivity)
-                // 从"分享/打开方式"进来时, 解锁后继续原来的导入流程
-                val pendingIntent = VaultGate.takePendingExternalIntent()
-                if (pendingIntent != null) {
-                    startActivity(pendingIntent)
-                } else {
-                    startActivity<WelcomeActivity>()
-                }
-                finish()
+                onUnlocked()
             } else {
                 val message = result.exceptionOrNull()?.localizedMessage
                     ?: VaultSession.lastError

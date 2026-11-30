@@ -1365,4 +1365,39 @@
     <!--自由导入-->
     <string name="free_import">自由导入</string>
     <string name="free_import_summary">开启后本地导入不再限制后缀，不支持的文件按纯文本打开</string>
+
+    <!--指纹解锁-->
+    <string name="vault_biometric_action">使用指纹解锁</string>
+    <string name="vault_biometric_title">指纹解锁</string>
+    <string name="vault_biometric_desc">验证指纹以解密书架</string>
+    <string name="vault_biometric_enable">启用指纹解锁</string>
+    <string name="vault_biometric_enable_desc">启用后可用指纹代替密码解锁，指纹信息保存在系统里，本应用无法读取。录入新指纹后需要重新启用。</string>
+    <string name="vault_biometric_failed">指纹解锁失败，请用密码</string>
+    <string name="vault_biometric_unavailable">设备未录入指纹或不支持</string>
+    <string name="vault_biometric_done">已启用指纹解锁</string>
+
+    <!--翻译-->
+    <string name="translate">翻译</string>
+    <string name="translate_target">译成</string>
+    <string name="translate_doing">翻译中…</string>
+    <string name="translate_redo">重新翻译</string>
+    <string name="translate_empty">没有内容</string>
+
+    <!--翻译设置-->
+    <string name="translate_setting">划词翻译</string>
+    <string name="siliconflow_key">硅基流动 API Key</string>
+    <string name="siliconflow_key_summary">填写后优先用硅基流动大模型翻译；留空则用免费翻译接口</string>
+    <string name="siliconflow_model">硅基流动模型</string>
+    <string name="siliconflow_model_summary">默认 Qwen/Qwen2.5-7B-Instruct</string>
+
+    <!--AI 翻译-->
+    <string name="ai_base_url">AI 接口地址</string>
+    <string name="ai_base_url_summary">OpenAI 兼容地址，如 https://api.siliconflow.cn/v1</string>
+    <string name="ai_api_key">AI API Key</string>
+    <string name="ai_api_key_summary">留空则使用免费翻译接口</string>
+    <string name="ai_model">翻译模型</string>
+    <string name="ai_model_summary">点击从接口拉取模型列表后选择</string>
+    <string name="ai_model_fetching">正在获取模型列表…</string>
+    <string name="ai_model_failed">获取模型失败：%1$s</string>
+    <string name="ai_not_configured">请先在设置里填写 AI 接口地址和 Key</string>
 </resources>

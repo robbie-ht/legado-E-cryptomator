@@ -30,6 +30,10 @@ import io.legado.app.ui.file.FileManageActivity
 import io.legado.app.ui.main.MainFragmentInterface
 import io.legado.app.ui.replace.ReplaceRuleActivity
 import io.legado.app.utils.LogUtils
+import androidx.lifecycle.lifecycleScope
+import io.legado.app.utils.getPrefString
+import io.legado.app.utils.putPrefString
+import kotlinx.coroutines.launch
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.observeEventSticky
 import io.legado.app.utils.openUrl
@@ -38,6 +42,7 @@ import io.legado.app.utils.sendToClip
 import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.startActivity
+import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 
 class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInterface {

@@ -166,6 +166,31 @@
 
         <io.legado.app.lib.prefs.SwitchPreference
             android:defaultValue="false"
+            android:key="vaultBiometric"
+            android:summary="@string/vault_biometric_enable_desc"
+            android:title="@string/vault_biometric_enable" />
+
+        <io.legado.app.lib.prefs.PreferenceCategory
+            android:title="@string/translate_setting"
+            app:iconSpaceReserved="false" />
+
+        <io.legado.app.lib.prefs.EditTextPreference
+            android:key="aiTranslateBaseUrl"
+            android:summary="@string/ai_base_url_summary"
+            android:title="@string/ai_base_url" />
+
+        <io.legado.app.lib.prefs.EditTextPreference
+            android:key="aiTranslateApiKey"
+            android:summary="@string/ai_api_key_summary"
+            android:title="@string/ai_api_key" />
+
+        <io.legado.app.lib.prefs.Preference
+            android:key="aiTranslateModel"
+            android:summary="@string/ai_model_summary"
+            android:title="@string/ai_model" />
+
+        <io.legado.app.lib.prefs.SwitchPreference
+            android:defaultValue="false"
             android:key="freeImport"
             android:summary="@string/free_import_summary"
             android:title="@string/free_import" />

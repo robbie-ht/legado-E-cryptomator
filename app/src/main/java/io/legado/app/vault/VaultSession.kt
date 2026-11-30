@@ -162,6 +162,25 @@ object VaultSession {
     }
 
     /**
+     * 用已解密的主密钥直接解锁(指纹验证通过后调用)
+     */
+    @Synchronized
+    fun unlockWithKey(key: ByteArray): Boolean {
+        if (key.size != VaultCrypto.KEY_SIZE) return false
+        masterKey = key.copyOf()
+        return try {
+            AppDbHolder.open()
+            uiUnlocked = true
+            lastError = null
+            true
+        } catch (e: Exception) {
+            masterKey = null
+            lastError = "数据库打开失败: ${e.message}"
+            false
+        }
+    }
+
+    /**
      * 锁定: 关闭数据库, 清除内存密钥, 删除所有解密临时文件
      */
     @Synchronized

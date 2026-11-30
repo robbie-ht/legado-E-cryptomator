@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.view.View
 import androidx.core.view.postDelayed
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import com.jeremyliao.liveeventbus.LiveEventBus
@@ -21,6 +22,7 @@ import io.legado.app.help.DispatchersMonitor
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.lib.dialogs.alert
+import io.legado.app.lib.dialogs.selector
 import io.legado.app.lib.prefs.fragment.PreferenceFragment
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.model.CheckSource
@@ -33,14 +35,17 @@ import io.legado.app.ui.widget.code.addJsonPattern
 import io.legado.app.ui.widget.number.NumberPickerDialog
 import io.legado.app.utils.LogUtils
 import io.legado.app.utils.getPrefBoolean
+import io.legado.app.utils.getPrefString
 import io.legado.app.utils.isJsonObject
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.putPrefString
 import io.legado.app.utils.removePref
 import io.legado.app.utils.restart
+import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.setEdgeEffectColor
 import io.legado.app.utils.showDialogFragment
+import kotlinx.coroutines.launch
 import splitties.init.appCtx
 
 /**
@@ -80,7 +85,131 @@ class OtherConfigFragment : PreferenceFragment(),
         onlyUpdateReadPref = findPreference<Preference>(PreferKey.onlyUpdateRead)?.also {
             it.isVisible = AppConfig.autoRefreshBook
         }
+        setUpBiometricSwitch()
+        setUpAiTranslate()
     }
+
+    /**
+     * 指纹解锁开关: 开启前先验证一次指纹, 把主密钥包进 AndroidKeyStore
+     */
+    private fun setUpBiometricSwitch() {
+        val ctx = context ?: return
+        val pref = findPreference<io.legado.app.lib.prefs.SwitchPreference>("vaultBiometric")
+            ?: return
+        pref.isChecked = io.legado.app.vault.VaultBiometric.isEnabled()
+        pref.setOnPreferenceChangeListener { _, newValue ->
+            val enable = newValue as? Boolean ?: return@setOnPreferenceChangeListener false
+            if (!enable) {
+                io.legado.app.vault.VaultBiometric.disable()
+                pref.isChecked = false
+                return@setOnPreferenceChangeListener true
+            }
+            val canUse = androidx.biometric.BiometricManager.from(ctx)
+                .canAuthenticate(
+                    androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
+                ) == androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS
+            if (!canUse) {
+                ctx.toastOnUi(R.string.vault_biometric_unavailable)
+                pref.isChecked = false
+                return@setOnPreferenceChangeListener false
+            }
+            val cipher = io.legado.app.vault.VaultBiometric.createEncryptCipher()
+            if (cipher == null) {
+                ctx.toastOnUi(R.string.vault_biometric_failed)
+                pref.isChecked = false
+                return@setOnPreferenceChangeListener false
+            }
+            val activity = requireActivity()
+            androidx.biometric.BiometricPrompt(
+                activity,
+                androidx.core.content.ContextCompat.getMainExecutor(activity),
+                object : androidx.biometric.BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(
+                        result: androidx.biometric.BiometricPrompt.AuthenticationResult
+                    ) {
+                        val c = result.cryptoObject?.cipher
+                        val key = runCatching {
+                            io.legado.app.vault.VaultSession.requireKey()
+                        }.getOrNull()
+                        if (c != null && key != null &&
+                            io.legado.app.vault.VaultBiometric.saveKey(c, key)
+                        ) {
+                            pref.isChecked = true
+                            ctx.toastOnUi(R.string.vault_biometric_done)
+                        } else {
+                            pref.isChecked = false
+                            ctx.toastOnUi(R.string.vault_biometric_failed)
+                        }
+                    }
+
+                    override fun onAuthenticationError(code: Int, msg: CharSequence) {
+                        pref.isChecked = false
+                    }
+                }
+            ).authenticate(
+                androidx.biometric.BiometricPrompt.PromptInfo.Builder()
+                    .setTitle(ctx.getString(R.string.vault_biometric_enable))
+                    .setSubtitle(ctx.getString(R.string.vault_biometric_desc))
+                    .setNegativeButtonText(ctx.getString(R.string.cancel))
+                    .setAllowedAuthenticators(
+                        androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
+                    )
+                    .build(),
+                androidx.biometric.BiometricPrompt.CryptoObject(cipher)
+            )
+            false
+        }
+    }
+
+    /**
+     * AI 翻译: 地址/Key 用 EditTextPreference, 模型点一下从接口拉列表
+     */
+    private fun setUpAiTranslate() {
+        upPreferenceSummary("aiTranslateBaseUrl", ctx().getPrefString("aiTranslateBaseUrl"))
+        upPreferenceSummary("aiTranslateApiKey", maskKey(ctx().getPrefString("aiTranslateApiKey")))
+        findPreference<Preference>("aiTranslateModel")?.let { pref ->
+            val saved = ctx().getPrefString("aiTranslateModel").orEmpty()
+            pref.summary = saved.ifBlank { getString(R.string.ai_model_summary) }
+            pref.setOnPreferenceClickListener {
+                chooseAiModel(pref)
+                true
+            }
+        }
+    }
+
+    private fun maskKey(key: String?): String {
+        if (key.isNullOrBlank()) return getString(R.string.ai_api_key_summary)
+        return if (key.length <= 8) "••••" else "${key.take(4)}••••${key.takeLast(4)}"
+    }
+
+    private fun chooseAiModel(pref: Preference) {
+        val base = ctx().getPrefString("aiTranslateBaseUrl").orEmpty()
+        val apiKey = ctx().getPrefString("aiTranslateApiKey").orEmpty()
+        if (base.isBlank() || apiKey.isBlank()) {
+            ctx().toastOnUi(R.string.ai_not_configured)
+            return
+        }
+        ctx().toastOnUi(R.string.ai_model_fetching)
+        lifecycleScope.launch {
+            io.legado.app.help.translate.AiTranslate.fetchModels(base, apiKey)
+                .onSuccess { models ->
+                    ctx().selector(models) { _, index ->
+                        val picked = models.getOrNull(index)
+                        if (picked != null) {
+                            ctx().putPrefString("aiTranslateModel", picked)
+                            pref.summary = picked
+                        }
+                    }
+                }
+                .onFailure {
+                    ctx().toastOnUi(
+                        ctx().getString(R.string.ai_model_failed, it.localizedMessage ?: "未知错误")
+                    )
+                }
+        }
+    }
+
+    private fun ctx() = requireContext()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
