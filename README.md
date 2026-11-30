@@ -132,27 +132,56 @@
 
 ---
 
-## 构建
+## 构建与签名
+
+### 签名文件（main 和 dev 共用同一个，必须共用）
+
+| 项 | 值 |
+| --- | --- |
+| keystore 路径 | `~/阅读/legado-release.jks` |
+| key alias | `legado` |
+| storePassword | `legado2026` |
+| keyPassword | `legado2026` |
+| 证书 SHA-256 | `62f8ffbd076270de18ac4d2820339a419ec9c0aa5de101dd99af8c0cd92b385a` |
+
+> 两个分支必须用同一签名：Android 不允许同包名不同签名的 APK 互相覆盖安装。
+> 若 dev 用独立签名，用户从测试版切回正式版会因签名冲突而安装失败，且必须先卸载——
+> 卸载会连带删除加密书库（数据不可恢复）。
+
+### 构建
 
 ```bash
 export ANDROID_HOME=/path/to/Android/Sdk
-./gradlew :app:assembleAppDebug      # 调试包 com.robbieht.legado.debug
-./gradlew :app:assembleAppRelease    # 正式包 com.robbieht.legado.release（需签名）
+
+# 调试包 com.robbieht.legado.debug
+./gradlew :app:assembleAppDebug
+
+# 正式包 com.robbieht.legado.release
+# main 分支构建 -> 正式版；dev 分支构建 -> 测试版（代码相同，只是发布渠道不同）
+./gradlew :app:assembleAppRelease \
+  -PRELEASE_STORE_FILE=~/阅读/legado-release.jks \
+  -PRELEASE_STORE_PASSWORD=legado2026 \
+  -PRELEASE_KEY_ALIAS=legado \
+  -PRELEASE_KEY_PASSWORD=legado2026
 ```
 
-签名构建（自行生成 keystore）：
+产物：`app/build/outputs/apk/app/release/legado_app_<versionName>.apk`
+当前 versionName 由构建时间生成（`3.yy.MMddHHmm`），每次构建都会递增。
+
+### 发布
 
 ```bash
-./gradlew :app:assembleAppRelease \
-  -PRELEASE_STORE_FILE=/path/to/release.jks \
-  -PRELEASE_STORE_PASSWORD=****** \
-  -PRELEASE_KEY_ALIAS=legado \
-  -PRELEASE_KEY_PASSWORD=******
+# 测试版（dev 分支，标记 Pre-release，供「更新渠道 → 测试版」拉取）
+git checkout dev
+./gradlew :app:assembleAppRelease -PRELEASE_STORE_FILE=... （同上参数）
+gh release create dev-<versionName> legado-vault-<versionName>.apk --target dev --prerelease
+
+# 正式版（main 分支，GitHub 的 Latest）
+git checkout main && git merge dev
+gh release create v<versionName> legado-vault-<versionName>.apk --target main
 ```
 
-环境要求：JDK 17、Android SDK Platform 36。
-
----
+**资源文件名必须是 `legado-vault-<versionName>.apk`**，自动更新靠它解析版本号。
 
 ## 已知限制
 
