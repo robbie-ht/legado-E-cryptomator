@@ -16,7 +16,8 @@ plugins {
 apply from: 'download.gradle'
 
 static def releaseTime() {
-    return new Date().format("yy.MMddHH", TimeZone.getTimeZone("GMT+8"))
+    // 精确到分钟: 同一小时内多次构建也能正确比较版本(自动更新依赖版本号递增)
+    return new Date().format("yy.MMddHHmm", TimeZone.getTimeZone("GMT+8"))
 }
 
 def name = "legado"
