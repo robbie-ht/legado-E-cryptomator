@@ -25,6 +25,10 @@
 
     </group>
 
+    <item
+        android:id="@+id/menu_translate_book"
+        android:title="@string/translate_book" />
+
     <group android:id="@+id/menu_group_text">
         <item
             android:id="@+id/menu_toc_regex"

@@ -1407,4 +1407,18 @@
     <string name="check_updating">正在检查更新…</string>
     <string name="check_update_latest">已是最新版本</string>
     <string name="check_update_failed">检查更新失败：%1$s</string>
+
+    <!--整本翻译-->
+    <string name="translate_book">整本翻译</string>
+    <string name="translate_book_pick_lang">选择译文语言</string>
+    <string name="translate_busy">正在翻译，请稍候</string>
+    <string name="translate_no_chapter">还没有章节内容，请先加载目录</string>
+    <string name="translate_progress">%1$d/%2$d %3$s</string>
+    <string name="translate_book_done">已翻译 %1$d 章，生成《%2$s》</string>
+    <string name="translate_book_failed">翻译失败，%1$d 章没有可用正文（请先缓存正文）</string>
+    <string name="translate_canceled">已取消翻译</string>
+
+    <string name="translate_need_ai">整本翻译请求量很大，免费翻译接口每天额度很小，很容易中途失败。\n建议先在「其它设定 → 划词翻译」里配置 AI 接口（Base URL + Key），翻译质量和稳定性都会好很多。</string>
+    <string name="translate_go_config">去配置</string>
+    <string name="translate_continue">仍然继续</string>
 </resources>

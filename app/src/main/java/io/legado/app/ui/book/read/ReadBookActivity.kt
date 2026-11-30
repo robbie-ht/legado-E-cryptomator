@@ -485,6 +485,11 @@ class ReadBookActivity : BaseReadBookActivity(),
                 )
             }
 
+            R.id.menu_translate_book -> {
+                binding.readMenu.runMenuOut()
+                TranslateBookAction.start(this)
+            }
+
             R.id.menu_refresh,
             R.id.menu_refresh_dur -> {
                 if (ReadBook.bookSource == null) {
