@@ -6,7 +6,9 @@ import androidx.core.content.FileProvider
 import io.legado.app.constant.AppConst
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.http.okHttpClient
+import io.legado.app.utils.getPrefString
 import io.legado.app.utils.toastOnUi
+import splitties.init.appCtx
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers.Main
 import kotlinx.coroutines.withContext
@@ -24,7 +26,15 @@ object VaultUpdater {
 
     private const val REPO = "robbie-ht/legado-E-cryptomator"
     private const val API_LATEST = "https://api.github.com/repos/$REPO/releases/latest"
-    private const val API_RELEASES = "https://api.github.com/repos/$REPO/releases?per_page=5"
+    private const val API_RELEASES = "https://api.github.com/repos/$REPO/releases?per_page=20"
+
+    /** 更新渠道: stable=正式版(main 的 release), beta=测试版(dev 的预发布) */
+    const val CHANNEL_STABLE = "stable"
+    const val CHANNEL_BETA = "beta"
+    private const val PREF_CHANNEL = "updateChannel"
+
+    fun channel(): String =
+        appCtx.getPrefString(PREF_CHANNEL).orEmpty().ifBlank { CHANNEL_STABLE }
 
     private val assetRegex = Regex("legado-vault-(\\d+(?:\\.\\d+){2})\\.apk", RegexOption.IGNORE_CASE)
 
@@ -40,17 +50,41 @@ object VaultUpdater {
      */
     fun check(scope: CoroutineScope): Coroutine<Release?> {
         return Coroutine.async(scope) {
-            val body = runCatching {
-                okHttpClient.newCall(Request.Builder().url(API_LATEST).build())
-                    .execute().use { resp ->
-                        if (!resp.isSuccessful) return@use null
-                        resp.body.string()
-                    }
-            }.getOrNull() ?: return@async null
-            val release = parseRelease(body) ?: return@async null
+            val release = if (channel() == CHANNEL_BETA) {
+                fetchBetaRelease()
+            } else {
+                fetchLatestRelease()
+            } ?: return@async null
             if (isNewer(release.version, AppConst.appInfo.versionName)) release else null
         }
     }
+
+    /** 正式版: 最新非预发布 */
+    private fun fetchLatestRelease(): Release? {
+        val body = request(API_LATEST) ?: return null
+        return parseRelease(body)
+    }
+
+    /** 测试版: releases 列表里第一个 prerelease */
+    private fun fetchBetaRelease(): Release? {
+        val body = request(API_RELEASES) ?: return null
+        return runCatching {
+            val array = org.json.JSONArray(body)
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                if (!item.optBoolean("prerelease")) continue
+                parseRelease(item.toString())?.let { return it }
+            }
+            null
+        }.getOrNull()
+    }
+
+    private fun request(url: String): String? = runCatching {
+        okHttpClient.newCall(Request.Builder().url(url).build()).execute().use { resp ->
+            if (!resp.isSuccessful) return@use null
+            resp.body.string()
+        }
+    }.getOrNull()
 
     /**
      * 拉取最近几个 release(用于 latest 里没有 APK 时的兜底)

@@ -91,6 +91,28 @@ class OtherConfigFragment : PreferenceFragment(),
             checkUpdateNow()
             true
         }
+        findPreference<Preference>("updateChannel")?.let { pref ->
+            val stable = io.legado.app.help.update.VaultUpdater.CHANNEL_STABLE
+            val beta = io.legado.app.help.update.VaultUpdater.CHANNEL_BETA
+            pref.summary = if (io.legado.app.help.update.VaultUpdater.channel() == beta) {
+                getString(R.string.update_channel_beta)
+            } else {
+                getString(R.string.update_channel_stable)
+            }
+            pref.setOnPreferenceClickListener {
+                val isBeta = io.legado.app.help.update.VaultUpdater.channel() == beta
+                val items = arrayListOf(
+                    getString(R.string.update_channel_stable),
+                    getString(R.string.update_channel_beta)
+                )
+                ctx().selector(items) { _, index ->
+                    val value = if (index == 1) beta else stable
+                    ctx().putPrefString("updateChannel", value)
+                    pref.summary = items[index]
+                }
+                true
+            }
+        }
     }
 
     /**

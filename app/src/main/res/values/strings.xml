@@ -1421,4 +1421,10 @@
     <string name="translate_need_ai">整本翻译请求量很大，免费翻译接口每天额度很小，很容易中途失败。\n建议先在「其它设定 → 划词翻译」里配置 AI 接口（Base URL + Key），翻译质量和稳定性都会好很多。</string>
     <string name="translate_go_config">去配置</string>
     <string name="translate_continue">仍然继续</string>
+
+    <!--更新渠道-->
+    <string name="update_channel">更新渠道</string>
+    <string name="update_channel_summary">正式版跟随 main 分支发布，测试版跟随 dev 分支预发布</string>
+    <string name="update_channel_stable">正式版</string>
+    <string name="update_channel_beta">测试版</string>
 </resources>
