@@ -22,6 +22,7 @@ import io.legado.app.help.AppFreezeMonitor
 import io.legado.app.help.DispatchersMonitor
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
+import io.legado.app.help.update.checkUpdateAndShow
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.selector
 import io.legado.app.lib.prefs.fragment.PreferenceFragment
@@ -153,36 +154,14 @@ class OtherConfigFragment : PreferenceFragment(),
 
     /**
      * 手动检查更新(不受自动检查的时间间隔限制)
+     * 与「我的」页菜单、关于页共用同一套逻辑
      */
     private fun checkUpdateNow() {
-        ctx().toastOnUi(R.string.check_updating)
-        io.legado.app.help.update.VaultUpdater.check(lifecycleScope)
-            .onSuccess { release ->
-                if (release == null) {
-                    ctx().toastOnUi(R.string.check_update_latest)
-                } else {
-                    io.legado.app.help.config.LocalConfig.lastCheckUpdate =
-                        System.currentTimeMillis()
-                    showDialogFragment(
-                        io.legado.app.ui.about.UpdateDialog(
-                            io.legado.app.help.update.AppUpdate.UpdateInfo(
-                                release.version,
-                                release.notes,
-                                release.downloadUrl,
-                                release.fileName
-                            )
-                        )
-                    )
-                }
-            }
-            .onError {
-                ctx().toastOnUi(
-                    ctx().getString(
-                        R.string.check_update_failed,
-                        it.localizedMessage ?: "未知错误"
-                    )
-                )
-            }
+        checkUpdateAndShow(
+            onStart = { ctx().toastOnUi(R.string.check_updating) },
+            onNone = { ctx().toastOnUi(R.string.check_update_latest) },
+            onError = { ctx().toastOnUi(ctx().getString(R.string.check_update_failed, it)) }
+        )
     }
 
     /**

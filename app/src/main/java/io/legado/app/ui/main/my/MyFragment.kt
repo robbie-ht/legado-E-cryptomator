@@ -12,6 +12,7 @@ import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
 import io.legado.app.databinding.FragmentMyConfigBinding
 import io.legado.app.help.config.ThemeConfig
+import io.legado.app.help.update.checkUpdateAndShow
 import io.legado.app.lib.dialogs.selector
 import io.legado.app.lib.prefs.NameListPreference
 import io.legado.app.lib.prefs.SwitchPreference
@@ -79,38 +80,16 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
     }
 
     /**
-     * 检查更新(直接请求 GitHub, 不受自动检查间隔限制)
+     * 检查更新(直接请求本项目仓库, 不受自动检查间隔限制)
+     * 与关于页、设置页共用同一套逻辑, 避免三处文案和行为不一致
      */
     private fun checkUpdate() {
         val ctx = context ?: return
-        ctx.toastOnUi(R.string.check_updating)
-        io.legado.app.help.update.VaultUpdater.check(lifecycleScope)
-            .onSuccess { release ->
-                if (release == null) {
-                    ctx.toastOnUi(R.string.check_update_latest)
-                } else {
-                    io.legado.app.help.config.LocalConfig.lastCheckUpdate =
-                        System.currentTimeMillis()
-                    showDialogFragment(
-                        io.legado.app.ui.about.UpdateDialog(
-                            io.legado.app.help.update.AppUpdate.UpdateInfo(
-                                release.version,
-                                release.notes,
-                                release.downloadUrl,
-                                release.fileName
-                            )
-                        )
-                    )
-                }
-            }
-            .onError {
-                ctx.toastOnUi(
-                    ctx.getString(
-                        R.string.check_update_failed,
-                        it.localizedMessage ?: "未知错误"
-                    )
-                )
-            }
+        checkUpdateAndShow(
+            onStart = { ctx.toastOnUi(R.string.check_updating) },
+            onNone = { ctx.toastOnUi(R.string.check_update_latest) },
+            onError = { ctx.toastOnUi(ctx.getString(R.string.check_update_failed, it)) }
+        )
     }
 
     /**

@@ -1341,7 +1341,7 @@
     <string name="invalid_file_path">文件路径无效</string>
     <string name="is_system_tts_no_export">无法导出系统tts</string>
     <string name="click_image_way">点击图片方式</string>
-    <string name="auto_update_summary">每天自动检查软件是否更新</string>
+    <string name="auto_update_summary">每 6 小时自动检查一次，发现新版本只提示、不自动安装</string>
     <string name="shibboleth">口令</string>
 
     <!--保险库/阅读密码-->
@@ -1429,6 +1429,7 @@
     <string name="update_channel_beta">测试版</string>
 
     <!--加密版设置分类-->
+    <string name="update_setting">更新</string>
     <string name="crypt_setting">加密版</string>
     <string name="crypt_setting_summary">加密保险库与更新相关的设置</string>
     <string name="check_update_summary_fmt">当前 %1$s · %2$s</string>

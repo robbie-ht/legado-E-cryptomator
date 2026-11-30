@@ -15,6 +15,7 @@ import io.legado.app.help.CrashHandler
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.update.AppUpdate
+import io.legado.app.help.update.checkUpdateAndShow
 import io.legado.app.ui.widget.dialog.TextDialog
 import io.legado.app.ui.widget.dialog.WaitDialog
 import io.legado.app.utils.FileDoc
@@ -46,7 +47,19 @@ class AboutFragment : PreferenceFragmentCompat() {
         addPreferencesFromResource(R.xml.about)
         findPreference<Preference>("update_log")?.summary =
             "${getString(R.string.version)} ${appInfo.versionName}"
+        // 检查更新项直接显示当前版本，点一下就能确认是不是最新
+        findPreference<Preference>("check_update")?.summary =
+            getString(R.string.check_update_summary_fmt, appInfo.versionName, channelName())
     }
+
+    private fun channelName(): String =
+        if (io.legado.app.help.update.VaultUpdater.channel() ==
+            io.legado.app.help.update.VaultUpdater.CHANNEL_BETA
+        ) {
+            getString(R.string.update_channel_beta)
+        } else {
+            getString(R.string.update_channel_stable)
+        }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -85,21 +98,17 @@ class AboutFragment : PreferenceFragmentCompat() {
 
     /**
      * 检测更新
+     *
+     * 原先走 AppUpdate.giteeUpdate，读的是 gitee 上别人项目的 release，
+     * 对加密版来说要么报错、要么下到签名不同的包。统一改走 VaultUpdater（本项目自己的仓库）。
      */
     private fun checkUpdate() {
-        waitDialog.show()
-        AppUpdate.giteeUpdate.run {
-            check(lifecycleScope)
-                .onSuccess {
-                    showDialogFragment(
-                        UpdateDialog(it)
-                    )
-                }.onError {
-                    appCtx.toastOnUi("${getString(R.string.check_update)}\n${it.localizedMessage}")
-                }.onFinally {
-                    waitDialog.dismiss()
-                }
-        }
+        checkUpdateAndShow(
+            onStart = { waitDialog.show() },
+            onNone = { appCtx.toastOnUi(R.string.check_update_latest) },
+            onError = { appCtx.toastOnUi(getString(R.string.check_update_failed, it)) },
+            onFinally = { waitDialog.dismiss() }
+        )
     }
 
 

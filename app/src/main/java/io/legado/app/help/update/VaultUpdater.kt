@@ -28,6 +28,13 @@ object VaultUpdater {
     private const val API_LATEST = "https://api.github.com/repos/$REPO/releases/latest"
     private const val API_RELEASES = "https://api.github.com/repos/$REPO/releases?per_page=20"
 
+    /**
+     * GitHub API 匿名访问只有 60 次/小时，超了返回 403。
+     * releases.atom 不受这个限制，作为兜底：只用来发现版本号，下载链接按命名规则拼。
+     */
+    private const val ATOM_FEED = "https://github.com/$REPO/releases.atom"
+    private const val DOWNLOAD_BASE = "https://github.com/$REPO/releases/download"
+
     /** 更新渠道: stable=正式版(main 的 release), beta=测试版(dev 的预发布) */
     const val CHANNEL_STABLE = "stable"
     const val CHANNEL_BETA = "beta"
@@ -63,30 +70,63 @@ object VaultUpdater {
 
     /** 正式版: 最新非预发布 */
     private fun fetchLatestRelease(): Release? {
-        val body = request(API_LATEST) ?: return null
-        return parseRelease(body)
+        runCatching { request(API_LATEST) }.getOrNull()
+            ?.let { body -> parseRelease(body)?.let { return it } }
+        // API 不可用(限流/网络)时走 atom
+        return fetchFromAtom(beta = false)
     }
 
     /** 测试版: releases 列表里第一个 prerelease */
     private fun fetchBetaRelease(): Release? {
-        val body = request(API_RELEASES) ?: return null
-        return runCatching {
+        runCatching {
+            val body = request(API_RELEASES)
             val array = org.json.JSONArray(body)
             for (i in 0 until array.length()) {
                 val item = array.optJSONObject(i) ?: continue
                 if (!item.optBoolean("prerelease")) continue
                 parseRelease(item.toString())?.let { return it }
             }
-            null
-        }.getOrNull()
+        }
+        // API 不可用(限流/网络)时走 atom
+        return fetchFromAtom(beta = true)
     }
 
-    private fun request(url: String): String? = runCatching {
-        okHttpClient.newCall(Request.Builder().url(url).build()).execute().use { resp ->
-            if (!resp.isSuccessful) return@use null
-            resp.body.string()
+    /**
+     * 从 releases.atom 解析版本。
+     * 只取版本号，下载地址按 release 资产命名规则拼：legado-vault-<版本>.apk
+     */
+    private fun fetchFromAtom(beta: Boolean): Release? {
+        val xml = request(ATOM_FEED)
+        val entryRegex = Regex("<entry>(.*?)</entry>", RegexOption.DOT_MATCHES_ALL)
+        val tagRegex = Regex("releases/tag/([^\"<]+)")
+        val titleRegex = Regex("<title>([^<]*)</title>")
+        for (entry in entryRegex.findAll(xml)) {
+            val body = entry.groupValues[1]
+            val tag = tagRegex.find(body)?.groupValues?.get(1) ?: continue
+            val isBeta = tag.startsWith("dev-")
+            if (isBeta != beta) continue
+            val version = tag.removePrefix("dev-").removePrefix("v")
+            if (!version.matches(Regex("\\d+(\\.\\d+){2}"))) continue
+            val fileName = "legado-vault-$version.apk"
+            val notes = titleRegex.find(body)?.groupValues?.get(1).orEmpty()
+            return Release(version, notes, "$DOWNLOAD_BASE/$tag/$fileName", fileName)
         }
-    }.getOrNull()
+        return null
+    }
+
+    /**
+     * 请求失败一律抛异常，让上层能如实提示，
+     * 不能把「网络不通 / 被限流」伪装成「已是最新」。
+     */
+    private fun request(url: String): String {
+        okHttpClient.newCall(Request.Builder().url(url).build()).execute().use { resp ->
+            android.util.Log.d("VaultUpdater", "GET $url -> HTTP ${resp.code}")
+            if (!resp.isSuccessful) {
+                throw IllegalStateException("HTTP ${resp.code}")
+            }
+            return resp.body.string()
+        }
+    }
 
     /**
      * 拉取最近几个 release(用于 latest 里没有 APK 时的兜底)
