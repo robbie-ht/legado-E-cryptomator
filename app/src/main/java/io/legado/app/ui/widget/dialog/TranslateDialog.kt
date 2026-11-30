@@ -94,7 +94,8 @@ class TranslateDialog() : BaseDialogFragment(R.layout.dialog_translate) {
                 }
             }.onFailure {
                 if (isAdded) {
-                    binding.tvResult.text = it.localizedMessage
+                    // 接口报错可能很长(英文大写), 截断显示
+                    binding.tvResult.text = it.localizedMessage?.take(160)
                 }
             }
         }

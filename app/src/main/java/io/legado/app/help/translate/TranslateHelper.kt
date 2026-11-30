@@ -35,16 +35,47 @@ object TranslateHelper {
 
     suspend fun translate(text: String, targetLang: String): Result<String> = withContext(IO) {
         if (text.isBlank()) return@withContext Result.success("")
+        val sourceLang = detectSourceLang(text)
+        if (sourceLang == targetLang) {
+            return@withContext Result.failure(IllegalStateException("原文已经是目标语言"))
+        }
         // 配置了 AI 翻译就优先用大模型, 文学文本更通顺
         if (AiTranslate.isConfigured) {
-            val byAi = AiTranslate.translate(text, targetLang).getOrNull()
-            if (!byAi.isNullOrBlank()) return@withContext Result.success(byAi)
+            AiTranslate.translate(text, targetLang).onSuccess {
+                if (it.isNotBlank()) return@withContext Result.success(it)
+            }
         }
         val byGoogle = runCatching { google(text, targetLang) }.getOrNull()
         if (!byGoogle.isNullOrBlank()) return@withContext Result.success(byGoogle)
-        val byMemory = runCatching { myMemory(text, targetLang) }.getOrNull()
+        // MyMemory 不支持 auto, 必须给出具体源语言
+        val byMemory = runCatching { myMemory(text, sourceLang, targetLang) }.getOrNull()
         if (!byMemory.isNullOrBlank()) return@withContext Result.success(byMemory)
-        Result.failure(IllegalStateException("翻译失败，请检查网络"))
+        Result.failure(IllegalStateException("翻译失败，请检查网络或在设置里配置 AI 翻译"))
+    }
+
+    /**
+     * 粗略判源语言: 片假名/平假名 -> 日, 谚文 -> 韩, 汉字 -> 中, 拉丁 -> 英
+     */
+    private fun detectSourceLang(text: String): String {
+        var hira = 0
+        var hangul = 0
+        var cjk = 0
+        var latin = 0
+        for (c in text.take(200)) {
+            when (c.code) {
+                in 0x3040..0x30FF -> hira++
+                in 0xAC00..0xD7AF -> hangul++
+                in 0x4E00..0x9FFF -> cjk++
+                in 0x41..0x7A -> latin++
+            }
+        }
+        return when {
+            hira > 0 -> "ja"
+            hangul > 0 -> "ko"
+            cjk > 0 -> "zh-CN"
+            latin > 0 -> "en"
+            else -> "en"
+        }
     }
 
     private fun google(text: String, targetLang: String): String? {
@@ -62,13 +93,23 @@ object TranslateHelper {
         return sb.toString().ifBlank { null }
     }
 
-    private fun myMemory(text: String, targetLang: String): String? {
-        val lang = if (targetLang.contains("zh")) "zh-CN" else targetLang
+    private fun myMemory(text: String, sourceLang: String, targetLang: String): String? {
+        val target = if (targetLang.contains("zh")) "zh-CN" else targetLang
+        val source = if (sourceLang.contains("zh")) "zh-CN" else sourceLang
+        if (source == target) return null
         val url = "https://api.mymemory.translated.net/get?q=" +
-                URLEncoder.encode(text, "UTF-8") + "&langpair=auto|$lang"
+                URLEncoder.encode(text, "UTF-8") + "&langpair=$source|$target"
         val body = request(url) ?: return null
-        val responseData = org.json.JSONObject(body).optJSONObject("responseData") ?: return null
-        return responseData.optString("translatedText").ifBlank { null }
+        val json = org.json.JSONObject(body)
+        // 出错时 translatedText 里塞的是 "AUTO IS AN INVALID SOURCE LANGUAGE..." 这类提示
+        val status = json.optString("responseStatus")
+        if (status.isNotBlank() && status != "200") return null
+        val responseData = json.optJSONObject("responseData") ?: return null
+        val translated = responseData.optString("translatedText")
+        if (translated.isBlank()) return null
+        if (translated.contains("INVALID SOURCE LANGUAGE", true)) return null
+        if (translated.contains("NO CONTENT", true)) return null
+        return translated
     }
 
     private fun request(url: String): String? = runCatching {
