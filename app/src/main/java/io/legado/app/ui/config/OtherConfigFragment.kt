@@ -13,6 +13,7 @@ import androidx.preference.ListPreference
 import androidx.preference.Preference
 import com.jeremyliao.liveeventbus.LiveEventBus
 import io.legado.app.R
+import io.legado.app.constant.AppConst
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
 import io.legado.app.databinding.DialogEditCodeBinding
@@ -87,31 +88,66 @@ class OtherConfigFragment : PreferenceFragment(),
         }
         setUpBiometricSwitch()
         setUpAiTranslate()
-        findPreference<Preference>("checkUpdateNow")?.setOnPreferenceClickListener {
-            checkUpdateNow()
+        setUpUpdate()
+    }
+
+    /**
+     * 检查更新入口: 合并了原来的「更新渠道」+「检查更新」两项
+     * summary 直接显示当前版本和渠道, 点开可切换渠道或立即检查
+     */
+    private fun setUpUpdate() {
+        val pref = findPreference<Preference>("checkUpdate") ?: return
+        refreshUpdateSummary(pref)
+        pref.setOnPreferenceClickListener {
+            showUpdateDialog(pref)
             true
         }
-        findPreference<Preference>("updateChannel")?.let { pref ->
-            val stable = io.legado.app.help.update.VaultUpdater.CHANNEL_STABLE
-            val beta = io.legado.app.help.update.VaultUpdater.CHANNEL_BETA
-            pref.summary = if (io.legado.app.help.update.VaultUpdater.channel() == beta) {
-                getString(R.string.update_channel_beta)
-            } else {
-                getString(R.string.update_channel_stable)
-            }
-            pref.setOnPreferenceClickListener {
-                val isBeta = io.legado.app.help.update.VaultUpdater.channel() == beta
-                val items = arrayListOf(
-                    getString(R.string.update_channel_stable),
-                    getString(R.string.update_channel_beta)
+    }
+
+    private fun channelName(): String =
+        if (io.legado.app.help.update.VaultUpdater.channel() ==
+            io.legado.app.help.update.VaultUpdater.CHANNEL_BETA
+        ) {
+            getString(R.string.update_channel_beta)
+        } else {
+            getString(R.string.update_channel_stable)
+        }
+
+    private fun refreshUpdateSummary(pref: Preference) {
+        pref.summary = getString(
+            R.string.check_update_summary_fmt,
+            AppConst.appInfo.versionName,
+            channelName()
+        )
+    }
+
+    private fun showUpdateDialog(pref: Preference) {
+        ctx().alert(R.string.check_update_now) {
+            setMessage(
+                getString(
+                    R.string.check_update_dialog_msg,
+                    AppConst.appInfo.versionName,
+                    channelName()
                 )
-                ctx().selector(items) { _, index ->
-                    val value = if (index == 1) beta else stable
-                    ctx().putPrefString("updateChannel", value)
-                    pref.summary = items[index]
-                }
-                true
-            }
+            )
+            positiveButton(R.string.check_update_now) { checkUpdateNow() }
+            neutralButton(R.string.check_update_switch_channel) { switchChannel(pref) }
+            cancelButton()
+        }
+    }
+
+    private fun switchChannel(pref: Preference) {
+        val stable = io.legado.app.help.update.VaultUpdater.CHANNEL_STABLE
+        val beta = io.legado.app.help.update.VaultUpdater.CHANNEL_BETA
+        val items = arrayListOf(
+            getString(R.string.update_channel_stable),
+            getString(R.string.update_channel_beta)
+        )
+        ctx().selector(items) { _, index ->
+            val value = if (index == 1) beta else stable
+            ctx().putPrefString("updateChannel", value)
+            refreshUpdateSummary(pref)
+            ctx().toastOnUi(getString(R.string.update_channel_switched, items[index]))
         }
     }
 
@@ -225,15 +261,33 @@ class OtherConfigFragment : PreferenceFragment(),
      * AI 翻译: 地址/Key 用 EditTextPreference, 模型点一下从接口拉列表
      */
     private fun setUpAiTranslate() {
-        upPreferenceSummary("aiTranslateBaseUrl", ctx().getPrefString("aiTranslateBaseUrl"))
-        upPreferenceSummary("aiTranslateApiKey", maskKey(ctx().getPrefString("aiTranslateApiKey")))
-        findPreference<Preference>("aiTranslateModel")?.let { pref ->
-            val saved = ctx().getPrefString("aiTranslateModel").orEmpty()
-            pref.summary = saved.ifBlank { getString(R.string.ai_model_summary) }
-            pref.setOnPreferenceClickListener {
-                chooseAiModel(pref)
-                true
-            }
+        val modelPref = findPreference<Preference>("aiTranslateModel")
+        refreshAiTranslate(modelPref)
+        modelPref?.setOnPreferenceClickListener {
+            chooseAiModel(modelPref)
+            true
+        }
+    }
+
+    /**
+     * 三项联动: 地址和 Key 没填全时模型项置灰, 避免点了没反应
+     */
+    private fun refreshAiTranslate(modelPref: Preference?) {
+        val base = ctx().getPrefString("aiTranslateBaseUrl").orEmpty()
+        val key = ctx().getPrefString("aiTranslateApiKey").orEmpty()
+        upPreferenceSummary(
+            "aiTranslateBaseUrl",
+            base.ifBlank { getString(R.string.ai_base_url_summary) }
+        )
+        upPreferenceSummary("aiTranslateApiKey", maskKey(key))
+        if (modelPref == null) return
+        val configured = base.isNotBlank() && key.isNotBlank()
+        modelPref.isEnabled = configured
+        val saved = ctx().getPrefString("aiTranslateModel").orEmpty()
+        modelPref.summary = when {
+            !configured -> getString(R.string.ai_model_disabled)
+            saved.isBlank() -> getString(R.string.ai_model_summary)
+            else -> saved
         }
     }
 
@@ -420,6 +474,10 @@ class OtherConfigFragment : PreferenceFragment(),
 
             PreferKey.sourceEditMaxLine -> {
                 upPreferenceSummary(key, AppConfig.sourceEditMaxLine.toString())
+            }
+
+            "aiTranslateBaseUrl", "aiTranslateApiKey" -> listView.post {
+                refreshAiTranslate(findPreference("aiTranslateModel"))
             }
 
             PreferKey.autoRefresh -> {

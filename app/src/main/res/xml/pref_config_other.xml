@@ -164,46 +164,7 @@
             android:summary="@string/auto_clear_expired_summary"
             android:title="@string/auto_clear_expired" />
 
-        <io.legado.app.lib.prefs.Preference
-            android:key="updateChannel"
-            android:summary="@string/update_channel_summary"
-            android:title="@string/update_channel" />
-
-        <io.legado.app.lib.prefs.Preference
-            android:key="checkUpdateNow"
-            android:summary="@string/check_update_now_summary"
-            android:title="@string/check_update_now" />
-
-        <io.legado.app.lib.prefs.SwitchPreference
-            android:defaultValue="false"
-            android:key="vaultBiometric"
-            android:summary="@string/vault_biometric_enable_desc"
-            android:title="@string/vault_biometric_enable" />
-
-        <io.legado.app.lib.prefs.PreferenceCategory
-            android:title="@string/translate_setting"
-            app:iconSpaceReserved="false" />
-
-        <io.legado.app.lib.prefs.EditTextPreference
-            android:key="aiTranslateBaseUrl"
-            android:summary="@string/ai_base_url_summary"
-            android:title="@string/ai_base_url" />
-
-        <io.legado.app.lib.prefs.EditTextPreference
-            android:key="aiTranslateApiKey"
-            android:summary="@string/ai_api_key_summary"
-            android:title="@string/ai_api_key" />
-
-        <io.legado.app.lib.prefs.Preference
-            android:key="aiTranslateModel"
-            android:summary="@string/ai_model_summary"
-            android:title="@string/ai_model" />
-
-        <io.legado.app.lib.prefs.SwitchPreference
-            android:defaultValue="false"
-            android:key="freeImport"
-            android:summary="@string/free_import_summary"
-            android:title="@string/free_import" />
+        
 
         <io.legado.app.lib.prefs.SwitchPreference
             android:defaultValue="true"
@@ -289,5 +250,49 @@
 
     </io.legado.app.lib.prefs.PreferenceCategory>
 
+    <io.legado.app.lib.prefs.PreferenceCategory
+        android:title="@string/translate_setting"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false"
+        app:iconSpaceReserved="false"
+        app:layout="@layout/view_preference_category">
+
+        <io.legado.app.lib.prefs.EditTextPreference
+            android:key="aiTranslateBaseUrl"
+            android:title="@string/ai_base_url" />
+
+        <io.legado.app.lib.prefs.EditTextPreference
+            android:key="aiTranslateApiKey"
+            android:title="@string/ai_api_key" />
+
+        <io.legado.app.lib.prefs.Preference
+            android:key="aiTranslateModel"
+            android:title="@string/ai_model" />
+
+    </io.legado.app.lib.prefs.PreferenceCategory>
+
+    <io.legado.app.lib.prefs.PreferenceCategory
+        android:title="@string/crypt_setting"
+        app:allowDividerAbove="false"
+        app:iconSpaceReserved="false"
+        app:layout="@layout/view_preference_category">
+
+        <io.legado.app.lib.prefs.Preference
+            android:key="checkUpdate"
+            android:title="@string/check_update_now" />
+
+        <io.legado.app.lib.prefs.SwitchPreference
+            android:defaultValue="false"
+            android:key="vaultBiometric"
+            android:summary="@string/vault_biometric_enable_desc"
+            android:title="@string/vault_biometric_enable" />
+
+        <io.legado.app.lib.prefs.SwitchPreference
+            android:defaultValue="false"
+            android:key="freeImport"
+            android:summary="@string/free_import_summary"
+            android:title="@string/free_import" />
+
+    </io.legado.app.lib.prefs.PreferenceCategory>
 
 </androidx.preference.PreferenceScreen>

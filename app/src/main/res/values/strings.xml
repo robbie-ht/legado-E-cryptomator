@@ -1427,4 +1427,14 @@
     <string name="update_channel_summary">正式版跟随 main 分支发布，测试版跟随 dev 分支预发布</string>
     <string name="update_channel_stable">正式版</string>
     <string name="update_channel_beta">测试版</string>
+
+    <!--加密版设置分类-->
+    <string name="crypt_setting">加密版</string>
+    <string name="crypt_setting_summary">加密保险库与更新相关的设置</string>
+    <string name="check_update_summary_fmt">当前 %1$s · %2$s</string>
+    <string name="check_update_dialog_msg">当前版本：%1$s\n更新渠道：%2$s\n\n「正式版」只跟随正式发布，「测试版」比正式版更早收到新功能，但也可能不稳定。</string>
+    <string name="check_update_switch_channel">切换渠道</string>
+    <string name="update_channel_switched">已切换到%1$s</string>
+    <string name="ai_model_disabled">请先填写接口地址和 API Key</string>
+    <string name="ai_external_link">用免费接口</string>
 </resources>
