@@ -36,7 +36,9 @@ object VaultUpdater {
     fun channel(): String =
         appCtx.getPrefString(PREF_CHANNEL).orEmpty().ifBlank { CHANNEL_STABLE }
 
-    private val assetRegex = Regex("legado-vault-(\\d+(?:\\.\\d+){2})\\.apk", RegexOption.IGNORE_CASE)
+    // 兼容测试版资源名 legado-vault-dev-<version>.apk
+    private val assetRegex =
+        Regex("legado-vault-(?:dev-)?(\\d+(?:\\.\\d+){2})\\.apk", RegexOption.IGNORE_CASE)
 
     data class Release(
         val version: String,
