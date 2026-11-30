@@ -240,7 +240,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     private suspend fun upVersion() = suspendCancellableCoroutine sc@{ block ->
         if (LocalConfig.versionCode == appInfo.versionCode) {
             if (AppConfig.autoUpdateVariant) {
-                if (LocalConfig.lastCheckUpdate + 24.hours.inWholeMilliseconds < System.currentTimeMillis()) {
+                if (LocalConfig.lastCheckUpdate + 6.hours.inWholeMilliseconds < System.currentTimeMillis()) {
                     // 从 GitHub Releases 拉取最新版本
                     io.legado.app.help.update.VaultUpdater.check(lifecycleScope)
                         .onSuccess { release ->
