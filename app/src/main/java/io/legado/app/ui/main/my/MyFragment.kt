@@ -40,6 +40,7 @@ import io.legado.app.utils.openUrl
 import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.sendToClip
 import io.legado.app.utils.setEdgeEffectColor
+import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
@@ -73,7 +74,43 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
     override fun onCompatOptionsItemSelected(item: MenuItem) {
         when (item.itemId) {
             R.id.menu_help -> showHelp("appHelp")
+            R.id.menu_check_update -> checkUpdate()
         }
+    }
+
+    /**
+     * 检查更新(直接请求 GitHub, 不受自动检查间隔限制)
+     */
+    private fun checkUpdate() {
+        val ctx = context ?: return
+        ctx.toastOnUi(R.string.check_updating)
+        io.legado.app.help.update.VaultUpdater.check(lifecycleScope)
+            .onSuccess { release ->
+                if (release == null) {
+                    ctx.toastOnUi(R.string.check_update_latest)
+                } else {
+                    io.legado.app.help.config.LocalConfig.lastCheckUpdate =
+                        System.currentTimeMillis()
+                    showDialogFragment(
+                        io.legado.app.ui.about.UpdateDialog(
+                            io.legado.app.help.update.AppUpdate.UpdateInfo(
+                                release.version,
+                                release.notes,
+                                release.downloadUrl,
+                                release.fileName
+                            )
+                        )
+                    )
+                }
+            }
+            .onError {
+                ctx.toastOnUi(
+                    ctx.getString(
+                        R.string.check_update_failed,
+                        it.localizedMessage ?: "未知错误"
+                    )
+                )
+            }
     }
 
     /**
