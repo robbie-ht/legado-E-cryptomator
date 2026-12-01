@@ -18,3 +18,6 @@ package-lock.json
 .kotlin/
 .cxx
 .vscode*.hprof
+# 本地操作记录，不进仓库
+操作记录.md
+操作记录*.md
