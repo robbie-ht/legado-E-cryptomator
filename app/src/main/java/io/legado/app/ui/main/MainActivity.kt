@@ -243,8 +243,8 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
                 if (LocalConfig.lastCheckUpdate + 6.hours.inWholeMilliseconds < System.currentTimeMillis()) {
                     // 从 GitHub Releases 拉取最新版本
                     io.legado.app.help.update.VaultUpdater.check(lifecycleScope)
-                        .onSuccess { release ->
-                            release?.let {
+                        .onSuccess { result ->
+                            result.release?.let {
                                 showDialogFragment(
                                     UpdateDialog(
                                         AppUpdate.UpdateInfo(

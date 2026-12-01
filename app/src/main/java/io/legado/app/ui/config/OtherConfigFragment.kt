@@ -159,7 +159,6 @@ class OtherConfigFragment : PreferenceFragment(),
     private fun checkUpdateNow() {
         checkUpdateAndShow(
             onStart = { ctx().toastOnUi(R.string.check_updating) },
-            onNone = { ctx().toastOnUi(R.string.check_update_latest) },
             onError = { ctx().toastOnUi(ctx().getString(R.string.check_update_failed, it)) }
         )
     }

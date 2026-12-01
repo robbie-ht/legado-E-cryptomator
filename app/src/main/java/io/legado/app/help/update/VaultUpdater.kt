@@ -54,18 +54,27 @@ object VaultUpdater {
         val fileName: String
     )
 
-    /**
-     * 检查是否有新版本, 没有返回 null
-     */
-    fun check(scope: CoroutineScope): Coroutine<Release?> {
+    /** 检查结果: release 为 null 表示没有更新; latestVersion 是当前渠道的最新版本号 */
+    data class CheckResult(val release: Release?, val latestVersion: String?)
+
+    fun check(scope: CoroutineScope): Coroutine<CheckResult> {
         return Coroutine.async(scope) {
             val release = if (channel() == CHANNEL_BETA) {
                 fetchBetaRelease()
             } else {
                 fetchLatestRelease()
-            } ?: return@async null
-            if (isNewer(release.version, AppConst.appInfo.versionName)) release else null
+            } ?: return@async CheckResult(null, null)
+            val newer = isNewer(release.version, AppConst.appInfo.versionName)
+            CheckResult(if (newer) release else null, release.version)
         }
+    }
+
+    /**
+     * 本地版本是否比当前渠道的最新版本还新(即装了测试版却在正式渠道)
+     */
+    fun localAheadOfChannel(latest: String?): Boolean {
+        if (latest.isNullOrBlank()) return false
+        return isNewer(AppConst.appInfo.versionName, latest)
     }
 
     /** 正式版: 最新非预发布 */
@@ -136,17 +145,19 @@ object VaultUpdater {
             val json = JSONObject(body)
             val notes = json.optString("body")
             val assets = json.optJSONArray("assets") ?: return null
+            // 同一个 release 里可能补传过多个 APK, 取版本号最大的那个
+            var best: Release? = null
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
                 val name = asset.optString("name")
                 val url = asset.optString("browser_download_url")
-                assetRegex.find(name)?.let { match ->
-                    if (url.isNotBlank()) {
-                        return Release(match.groupValues[1], notes, url, name)
-                    }
+                if (url.isBlank()) continue
+                val version = assetRegex.find(name)?.groupValues?.get(1) ?: continue
+                if (best == null || isNewer(version, best.version)) {
+                    best = Release(version, notes, url, name)
                 }
             }
-            null
+            best
         }.getOrNull()
     }
 
@@ -155,8 +166,8 @@ object VaultUpdater {
      * versionName 形如 3.26.112711 (3 + yy.MMddHH), 逐段做数值比较
      */
     fun isNewer(remote: String, local: String): Boolean {
-        val r = remote.split(".").mapNotNull { it.trim().toIntOrNull() }
-        val l = local.split(".").mapNotNull { it.trim().toIntOrNull() }
+        val r = versionSegments(remote)
+        val l = versionSegments(local)
         if (r.isEmpty() || l.isEmpty()) return false
         for (i in 0 until maxOf(r.size, l.size)) {
             val a = r.getOrElse(i) { 0 }
@@ -165,6 +176,14 @@ object VaultUpdater {
         }
         return false
     }
+
+    /**
+     * 取每段里的前导数字, 兼容 3.26.12010832debug 这类带后缀的 versionName
+     */
+    private fun versionSegments(version: String): List<Int> =
+        version.split(".").mapNotNull { seg ->
+            Regex("^\\d+").find(seg.trim())?.value?.toIntOrNull()
+        }
 
     /**
      * 下载并拉起系统安装界面

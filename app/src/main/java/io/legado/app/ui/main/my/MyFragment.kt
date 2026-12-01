@@ -87,7 +87,6 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
         val ctx = context ?: return
         checkUpdateAndShow(
             onStart = { ctx.toastOnUi(R.string.check_updating) },
-            onNone = { ctx.toastOnUi(R.string.check_update_latest) },
             onError = { ctx.toastOnUi(ctx.getString(R.string.check_update_failed, it)) }
         )
     }
