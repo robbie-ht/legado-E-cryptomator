@@ -1438,4 +1438,13 @@
     <string name="update_channel_switched">已切换到%1$s</string>
     <string name="ai_model_disabled">请先填写接口地址和 API Key</string>
     <string name="ai_external_link">用免费接口</string>
+
+    <!--导出正文-->
+    <string name="export_book_text">导出正文</string>
+    <string name="export_book_text_msg">将《%1$s》的 %2$d 个章节导出为 TXT。\n\n未缓存的章节会尝试在线下载，取不到内容的那几章会跳过。\n\n注意：导出的是明文文件，保存在你选择的公共位置，不受保险库加密保护。</string>
+    <string name="export_book_text_empty">没有可导出的章节</string>
+    <string name="export_book_text_done">已导出 %1$d 章</string>
+    <string name="export_book_text_done_skip">已导出 %1$d 章，%2$d 章没有内容已跳过</string>
+    <string name="export_book_text_failed">导出失败：%1$s</string>
+    <string name="export_book_text_locked">保险库已锁定，请解锁后重试</string>
 </resources>

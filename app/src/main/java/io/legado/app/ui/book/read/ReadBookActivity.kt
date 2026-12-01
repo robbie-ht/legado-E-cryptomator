@@ -3,6 +3,7 @@ package io.legado.app.ui.book.read
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
 import android.view.Gravity
@@ -28,6 +29,7 @@ import io.legado.app.constant.BookType
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
 import io.legado.app.constant.Status
+import io.legado.app.model.CacheBook
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
@@ -130,6 +132,7 @@ import io.legado.app.utils.startActivity
 import io.legado.app.utils.startActivityForBook
 import io.legado.app.utils.sysScreenOffTime
 import io.legado.app.utils.throttle
+import io.legado.app.ui.widget.dialog.WaitDialog
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.visible
 import kotlinx.coroutines.Dispatchers.IO
@@ -220,6 +223,13 @@ class ReadBookActivity : BaseReadBookActivity(),
             viewModel.saveImage(it.value, uri)
         }
     }
+    /**
+     * 导出正文：用系统文件选择器决定保存位置（SAF），不需要存储权限
+     */
+    private val exportTextFile =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+            uri?.let { doExportText(it) }
+        }
     private var menu: Menu? = null
     private var backupJob: Job? = null
     private var tts: TTS? = null
@@ -529,6 +539,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             R.id.menu_add_bookmark -> addBookmark()
             R.id.menu_simulated_reading -> showSimulatedReading()
             R.id.menu_edit_content -> showDialogFragment(ContentEditDialog())
+            R.id.menu_export_book -> exportBookText()
             R.id.menu_update_toc -> ReadBook.book?.let {
                 if (it.isEpub) {
                     BookHelp.clearCache(it)
@@ -1643,6 +1654,89 @@ class ReadBookActivity : BaseReadBookActivity(),
             }
             binding.readView.isTextSelected = true
             isSelectingSearchResult = false
+        }
+    }
+
+    /**
+     * 导出当前书籍正文为 txt。
+     *
+     * 加密版正文存放在保险库内，这里统一走 BookHelp.getContent 逐章解密后写出；
+     * 未缓存的章节尝试在线下载，仍取不到则跳过并计数，不会中断整体导出。
+     */
+    private fun exportBookText() {
+        val book = ReadBook.book ?: return
+        val count = runCatching {
+            appDb.bookChapterDao.getChapterCount(book.bookUrl)
+        }.getOrDefault(0)
+        if (count <= 0) {
+            toastOnUi(R.string.export_book_text_empty)
+            return
+        }
+        alert(R.string.export_book_text) {
+            setMessage(getString(R.string.export_book_text_msg, book.name, count))
+            okButton {
+                runCatching {
+                    // 跳系统文件选择器会让 App 短暂离开前台，保险库默认立即锁定；
+                    // 这里给一段宽限，否则选完位置回来正文已无法解密。
+                    io.legado.app.vault.VaultSession.grantExternalGrace(3 * 60 * 1000L)
+                    exportTextFile.launch("${BookHelp.formatBookName(book.name)}.txt")
+                }.onFailure {
+                    toastOnUi(getString(R.string.export_book_text_failed, it.localizedMessage ?: ""))
+                }
+            }
+            cancelButton()
+        }
+    }
+
+    private fun doExportText(uri: Uri) {
+        val book = ReadBook.book ?: return
+        val bookSource = ReadBook.bookSource
+        lifecycleScope.launch {
+            val waitDialog = WaitDialog(this@ReadBookActivity).apply { show() }
+            try {
+                val result = withContext(IO) {
+                    val chapters = appDb.bookChapterDao.getChapterList(book.bookUrl)
+                    val sb = StringBuilder()
+                    var okCount = 0
+                    var skipCount = 0
+                    for (chapter in chapters) {
+                        var content = runCatching { BookHelp.getContent(book, chapter) }.getOrNull()
+                        if (content.isNullOrBlank() && bookSource != null) {
+                            content = runCatching {
+                                CacheBook.getOrCreate(bookSource, book).downloadAwait(chapter)
+                            }.getOrNull()
+                        }
+                        if (content.isNullOrBlank()) {
+                            skipCount++
+                        } else {
+                            okCount++
+                            sb.append(chapter.title.trim()).append("\n\n")
+                                .append(content.trim()).append("\n\n\n")
+                        }
+                    }
+                    val stream = contentResolver.openOutputStream(uri)
+                        ?: throw IllegalStateException("无法写入所选位置")
+                    stream.use { it.write(sb.toString().toByteArray()) }
+                    okCount to skipCount
+                }
+                val (ok, skip) = result
+                toastOnUi(
+                    if (skip > 0) {
+                        getString(R.string.export_book_text_done_skip, ok, skip)
+                    } else {
+                        getString(R.string.export_book_text_done, ok)
+                    }
+                )
+            } catch (e: Exception) {
+                val reason = if (e is io.legado.app.vault.VaultLockedException) {
+                    getString(R.string.export_book_text_locked)
+                } else {
+                    e.localizedMessage ?: ""
+                }
+                toastOnUi(getString(R.string.export_book_text_failed, reason))
+            } finally {
+                runCatching { waitDialog.dismiss() }
+            }
         }
     }
 
