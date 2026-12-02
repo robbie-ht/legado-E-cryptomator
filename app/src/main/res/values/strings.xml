@@ -1430,8 +1430,6 @@
 
     <!--加密版设置分类-->
     <string name="update_setting">更新</string>
-    <string name="open_last_book_on_unlock">解锁后自动继续阅读</string>
-    <string name="open_last_book_on_unlock_desc">输入密码或验证指纹解锁成功后，直接打开上次阅读的书，跳过书架。关闭则正常进入书架。没有任何阅读记录时仍然进书架。</string>
     <string name="crypt_setting">加密版</string>
     <string name="crypt_setting_summary">加密保险库与更新相关的设置</string>
     <string name="check_update_summary_fmt">当前 %1$s · %2$s</string>

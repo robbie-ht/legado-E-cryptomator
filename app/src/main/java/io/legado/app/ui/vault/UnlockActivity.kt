@@ -8,16 +8,11 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
-import io.legado.app.constant.PreferKey
 import io.legado.app.base.BaseActivity
-import io.legado.app.data.appDb
 import io.legado.app.databinding.ActivityUnlockBinding
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.accentColor
-import io.legado.app.ui.book.read.ReadBookActivity
-import io.legado.app.ui.main.MainActivity
 import io.legado.app.ui.welcome.WelcomeActivity
-import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.gone
 import io.legado.app.utils.startActivity
 import io.legado.app.utils.toastOnUi
@@ -169,25 +164,12 @@ class UnlockActivity : BaseActivity<ActivityUnlockBinding>() {
         startVaultMaintenance(this@UnlockActivity)
         val pendingIntent = VaultGate.takePendingExternalIntent()
         if (pendingIntent != null) {
-            // 从分享/外部打开进来的, 优先处理外部意图
             startActivity(pendingIntent)
-        } else if (shouldOpenLastBook()) {
-            // 先把主界面铺在底层, 再叠上阅读页, 退出阅读时自然回到书架
-            startActivity<MainActivity>()
-            startActivity<ReadBookActivity>()
         } else {
             startActivity<WelcomeActivity>()
         }
         finish()
     }
-
-    /**
-     * 是否要在解锁后直接接着上次读。
-     * 前提: 开关打开、且确实存在阅读记录(按 durChapterTime 取最近的一本文本类书)。
-     */
-    private fun shouldOpenLastBook(): Boolean = runCatching {
-        getPrefBoolean(PreferKey.openLastBookOnUnlock) && appDb.bookDao.lastReadBook != null
-    }.getOrDefault(false)
 
     private fun enableBiometric() {
         if (!canUseBiometric()) {
