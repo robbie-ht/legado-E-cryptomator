@@ -280,11 +280,25 @@ object LocalBook {
             val plain = MhtParser.toPlainText(
                 uri.inputStream(appCtx).getOrNull() ?: throw EmptyFileException(fileName)
             )
-            val text = MhtParser.autoSectionIfNeeded(plain)
+            // AI 对话/网页常带 Markdown, 转成纯文本排版更好读
+            val cleaned = io.legado.app.help.translate.MarkdownText.toPlainText(plain)
+            val text = MhtParser.autoSectionIfNeeded(cleaned)
             // 让用户看到实际解析出多少内容, 便于判断是文件本身不全还是解析丢内容
             kotlin.runCatching {
                 appCtx.toastOnUi("网页解析：${plain.length} 字")
             }
+            fileNameInVault = fileName.substringBeforeLast('.') + ".txt"
+            bookUrl = VaultStorage.storeLocalBook(
+                VaultSession.requireKey(),
+                text.toByteArray(Charsets.UTF_8).inputStream(),
+                sourceUrl
+            )
+        } else if (fileName.endsWith(".md", true) || fileName.endsWith(".markdown", true)) {
+            // Markdown 文件: 去掉标记后按 txt 阅读
+            val raw = uri.inputStream(appCtx).getOrNull()?.use {
+                String(it.readBytes(), Charsets.UTF_8)
+            } ?: throw EmptyFileException(fileName)
+            val text = io.legado.app.help.translate.MarkdownText.toPlainText(raw)
             fileNameInVault = fileName.substringBeforeLast('.') + ".txt"
             bookUrl = VaultStorage.storeLocalBook(
                 VaultSession.requireKey(),
