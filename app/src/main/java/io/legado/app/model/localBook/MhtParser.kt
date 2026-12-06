@@ -26,6 +26,39 @@ object MhtParser {
     fun isMht(fileName: String): Boolean =
         fileName.endsWith(".mht", true) || fileName.endsWith(".mhtml", true)
 
+    /**
+     * 聊天记录/长网页通常没有「第X章」标题, 转成 txt 后只会切出 1 章, 阅读体验很差.
+     * 这里在没有任何章节标记且内容较长时, 按段落自动分节, 插入「第N部分」。
+     */
+    fun autoSectionIfNeeded(text: String): String {
+        if (text.length < AUTO_SECTION_MIN_LEN) return text
+        // 已经有章节标记就不动
+        val chapterMarks = Regex("第[0-9零一二三四五六七八九十百千]+[章节回卷]").findAll(text).count()
+        if (chapterMarks >= 2) return text
+        val paragraphs = text.split(Regex("\n{2,}")).map { it.trim() }.filter { it.isNotEmpty() }
+        if (paragraphs.size < 6) return text
+        val sb = StringBuilder()
+        var buffer = StringBuilder()
+        var section = 1
+        fun flush() {
+            if (buffer.isEmpty()) return
+            // 标题带上一小段首行, 更符合 txt 目录规则(「第N章 标题」)
+            val firstLine = buffer.lineSequence().firstOrNull { it.isNotBlank() }
+                ?.trim()?.take(16).orEmpty()
+            sb.append("\n第").append(section).append("章 ").append(firstLine).append("\n\n")
+            sb.append(buffer.toString().trim()).append("\n\n")
+            section++
+            buffer = StringBuilder()
+        }
+        for (p in paragraphs) {
+            buffer.append(p).append("\n\n")
+            if (buffer.length >= AUTO_SECTION_SIZE) flush()
+        }
+        flush()
+        LogUtils.d(TAG, "autoSection: ${paragraphs.size} paragraphs -> ${section - 1} sections")
+        return sb.toString().trim()
+    }
+
     fun toPlainText(input: InputStream): String {
         val startAt = System.currentTimeMillis()
         val bytes = input.use { it.readBytes() }
@@ -98,9 +131,7 @@ object MhtParser {
             return
         }
         if (!mimeType.contains("text/html", true)) return
-        (entity.body as? TextBody)?.let { textBody ->
-            readTextBody(textBody)?.takeIf { it.isNotBlank() }?.let { out.add(it) }
-        }
+        readBodyText(entity.body)?.takeIf { it.isNotBlank() }?.let { out.add(it) }
     }
 
     /**
@@ -110,14 +141,21 @@ object MhtParser {
      * 这里取 transfer-encoding 解码后的原始字节, 再自己按 charset 解码:
      * 优先 part 头里的 charset, 其次 HTML meta 里声明的, 最后 UTF-8.
      */
-    private fun readTextBody(textBody: TextBody): String? {
+    /**
+     * 读取分段正文.
+     * 不能只认 TextBody: Grok/Edge 保存的 mht 常用
+     * Content-Transfer-Encoding: binary, mime4j 会给出 BinaryBody,
+     * 之前直接跳过, 导致正文丢失(只剩个别分段).
+     */
+    private fun readBodyText(body: org.apache.james.mime4j.dom.Body?): String? {
+        val single = body as? org.apache.james.mime4j.dom.SingleBody ?: return null
         val bytes = runCatching {
             val out = java.io.ByteArrayOutputStream()
-            textBody.writeTo(out)
+            single.writeTo(out)
             out.toByteArray()
         }.getOrNull() ?: return null
         if (bytes.isEmpty()) return null
-        val headerCharset = textBody.mimeCharset
+        val headerCharset = (body as? TextBody)?.mimeCharset
         val charsetName = if (!headerCharset.isNullOrBlank()
             && !headerCharset.equals("us-ascii", true)
             && !headerCharset.equals("iso-8859-1", true)
@@ -166,7 +204,7 @@ object MhtParser {
             return null
         }
         if (!mimeType.contains("text/plain", true)) return null
-        return (entity.body as? TextBody)?.let { readTextBody(it) }
+        return readBodyText(entity.body)
     }
 
     // ---------------------------------------------------------------- 兜底
@@ -392,7 +430,13 @@ object MhtParser {
     /** readability 结果短于这个长度, 认为没抽到正文 */
     private const val MIN_ARTICLE_LEN = 80
 
-    private const val DEFAULT_BASE_URL = "http://localhost/" 
+    private const val DEFAULT_BASE_URL = "http://localhost/"
+
+    /** 低于这个长度不自动分节 */
+    private const val AUTO_SECTION_MIN_LEN = 2000
+
+    /** 每节大约多少字 */
+    private const val AUTO_SECTION_SIZE = 2200
 
     /**
      * 轻量 HTML 取文本: 只做标签剥离 + 实体解码, 不建 DOM.
@@ -405,6 +449,8 @@ object MhtParser {
             t = Regex("(?is)<style[^>]*>.*?</style>").replace(t, " ")
             t = Regex("(?is)<noscript[^>]*>.*?</noscript>").replace(t, " ")
             t = Regex("(?is)<head[^>]*>.*?</head>").replace(t, " ")
+            t = Regex("(?is)<svg[^>]*>.*?</svg>").replace(t, " ")
+            t = Regex("(?is)<(script|style|noscript|iframe)\b[^>]*/>").replace(t, " ")
             t = Regex("(?s)<!--.*?-->").replace(t, " ")
             // 块级标签换成换行, 保证标题独立成行
             t = Regex("(?i)<br\\s*/?>").replace(t, "\n")
@@ -430,7 +476,20 @@ object MhtParser {
      */
     private fun htmlToText(html: String, baseUrl: String? = null): String {
         if (html.isBlank()) return ""
-        extractArticle(html, baseUrl)?.let { if (it.length >= MIN_ARTICLE_LEN) return it }
+        val article = extractArticle(html, baseUrl)
+        if (article != null && article.length >= MIN_ARTICLE_LEN) {
+            // Readability 对聊天/列表类页面常只抓到一小块:
+            // 抽出来的内容不到整页的一半时, 认为漏了正文, 用整页结果
+            val full = pageToText(html)
+            if (article.length * 2 >= full.length || full.length <= MIN_ARTICLE_LEN) {
+                return article
+            }
+            LogUtils.d(
+                TAG,
+                "readability too short (${article.length}/${full.length}), use full page"
+            )
+            return full
+        }
         return pageToText(html)
     }
 
@@ -459,7 +518,8 @@ object MhtParser {
         }
         return runCatching {
             val doc = Jsoup.parse(html)
-            doc.select("script,style,noscript,iframe,head").remove()
+            doc.select("script,style,noscript,iframe,head,svg,canvas,form,button,input,select,textarea")
+                .remove()
             doc.outputSettings().prettyPrint(false)
             // 块级元素前后都补换行, 保证标题单独成行, TXT 目录规则才能识别章节
             doc.select("br").after("\n")

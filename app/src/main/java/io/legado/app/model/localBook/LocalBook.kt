@@ -275,8 +275,11 @@ object LocalBook {
         // mht/mhtml: 先抽成纯文本再入库, 之后按 txt 规则分章阅读
         var fileNameInVault = fileName
         if (MhtParser.isMht(fileName)) {
-            val text = MhtParser.toPlainText(
-                uri.inputStream(appCtx).getOrNull() ?: throw EmptyFileException(fileName)
+            // 聊天记录/长网页没有章节标题, 自动分节, 否则阅读界面只会显示 1 章
+            val text = MhtParser.autoSectionIfNeeded(
+                MhtParser.toPlainText(
+                    uri.inputStream(appCtx).getOrNull() ?: throw EmptyFileException(fileName)
+                )
             )
             fileNameInVault = fileName.substringBeforeLast('.') + ".txt"
             bookUrl = VaultStorage.storeLocalBook(
