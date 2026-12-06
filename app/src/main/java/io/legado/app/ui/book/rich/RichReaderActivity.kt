@@ -60,7 +60,28 @@ class RichReaderActivity : BaseActivity<ActivityRichReaderBinding>() {
             ?: RichFormatRegistry.handlerFor(loaded.originName)?.name
         setupButtons()
         applyStyle()
+        setupProgressIndicator()
         loadContent(loaded)
+    }
+
+    /** 滚动时在标题栏显示阅读进度, 12% 这样的粒度够了, 避免过度刷新 */
+    private fun setupProgressIndicator() {
+        binding.scrollView.setOnScrollChangeListener { _, _, _, _, _ ->
+            updateProgressLabel()
+        }
+    }
+
+    private var lastProgress = -1
+
+    private fun updateProgressLabel() {
+        val book = book ?: return
+        val total = binding.tvContent.text?.length ?: return
+        if (total <= 0) return
+        val percent = (currentOffset() * 100 / total).coerceIn(0, 100)
+        if (percent == lastProgress) return
+        lastProgress = percent
+        val author = book.author.takeIf { it.isNotBlank() }.orEmpty()
+        binding.titleBar.subtitle = if (author.isEmpty()) "$percent%·已读" else "$author · $percent%"
     }
 
     private fun setupButtons() {
@@ -152,6 +173,8 @@ class RichReaderActivity : BaseActivity<ActivityRichReaderBinding>() {
     // ------------------------------------------------------------ 排版
 
     private fun applyStyle() {
+        // 改字号/边距会触发重新布局, 先记下位置, 布局完再滚回去
+        val keepOffset = if (binding.tvContent.text?.isNotEmpty() == true) currentOffset() else 0
         val bg = RichReaderPrefs.backgroundColor(this)
         val fg = RichReaderPrefs.textColor(this)
         binding.root.setBackgroundColor(bg)
@@ -163,6 +186,9 @@ class RichReaderActivity : BaseActivity<ActivityRichReaderBinding>() {
         )
         val pad = dp(RichReaderPrefs.padding(this))
         binding.tvContent.setPadding(pad, pad, pad, pad * 2)
+        if (keepOffset > 0) {
+            binding.tvContent.post { scrollToOffset(keepOffset) }
+        }
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -256,7 +282,10 @@ class RichReaderActivity : BaseActivity<ActivityRichReaderBinding>() {
         val tv = binding.tvContent
         val layout = tv.layout ?: return
         val line = layout.getLineForOffset(offset.coerceIn(0, tv.text.length))
-        binding.scrollView.smoothScrollTo(0, layout.getLineTop(line) + tv.top)
+        // TextView 是 ScrollView 的唯一子项, 其 top 已包含内边距,
+        // 再加一次会多滚一段, 这里只按行位置算
+        binding.scrollView.smoothScrollTo(0, layout.getLineTop(line))
+        updateProgressLabel()
     }
 
     // ------------------------------------------------------------ 书签
