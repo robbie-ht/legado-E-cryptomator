@@ -1,6 +1,7 @@
 package io.legado.app.ui.book.rich
 
 import android.graphics.drawable.GradientDrawable
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -180,6 +181,9 @@ class RichReaderActivity : BaseActivity<ActivityRichReaderBinding>() {
         binding.root.setBackgroundColor(bg)
         binding.bottomBar.setBackgroundColor(bg)
         binding.tvContent.setTextColor(fg)
+        // 标题栏与底部按钮也要跟随配色: 否则浅色背景配深色主题会变成白字看不见
+        binding.titleBar.setTextColor(fg)
+        tintBottomButtons(fg)
         binding.tvContent.setTextSize(RichReaderPrefs.fontSize(this).toFloat())
         binding.tvContent.setLineSpacing(
             RichReaderPrefs.lineSpacing(this).toFloat(), 1f
@@ -189,6 +193,25 @@ class RichReaderActivity : BaseActivity<ActivityRichReaderBinding>() {
         if (keepOffset > 0) {
             binding.tvContent.post { scrollToOffset(keepOffset) }
         }
+    }
+
+    /**
+     * 底部按钮文字跟随前景色。
+     * 禁用态(比如没有目录时的「目录」按钮)用同色半透明，避免和背景糊成一片。
+     */
+    private fun tintBottomButtons(fg: Int) {
+        val disabled = (fg and 0x00FFFFFF) or (0x66 shl 24)
+        val states = ColorStateList(
+            arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+            intArrayOf(disabled, fg)
+        )
+        listOf(
+            binding.btnToc,
+            binding.btnBookmarkList,
+            binding.btnBookmarkAdd,
+            binding.btnStyle,
+            binding.btnTextMode
+        ).forEach { it.setTextColor(states) }
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
