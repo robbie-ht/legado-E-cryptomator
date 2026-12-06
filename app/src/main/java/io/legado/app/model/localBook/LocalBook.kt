@@ -49,6 +49,7 @@ import io.legado.app.utils.isAbsUrl
 import io.legado.app.utils.isContentScheme
 import io.legado.app.utils.isDataUrl
 import io.legado.app.utils.printOnDebug
+import io.legado.app.utils.toastOnUi
 import io.legado.app.vault.VaultSession
 import io.legado.app.vault.VaultStorage
 import kotlinx.coroutines.runBlocking
@@ -276,11 +277,14 @@ object LocalBook {
         var fileNameInVault = fileName
         if (MhtParser.isMht(fileName)) {
             // 聊天记录/长网页没有章节标题, 自动分节, 否则阅读界面只会显示 1 章
-            val text = MhtParser.autoSectionIfNeeded(
-                MhtParser.toPlainText(
-                    uri.inputStream(appCtx).getOrNull() ?: throw EmptyFileException(fileName)
-                )
+            val plain = MhtParser.toPlainText(
+                uri.inputStream(appCtx).getOrNull() ?: throw EmptyFileException(fileName)
             )
+            val text = MhtParser.autoSectionIfNeeded(plain)
+            // 让用户看到实际解析出多少内容, 便于判断是文件本身不全还是解析丢内容
+            kotlin.runCatching {
+                appCtx.toastOnUi("网页解析：${plain.length} 字")
+            }
             fileNameInVault = fileName.substringBeforeLast('.') + ".txt"
             bookUrl = VaultStorage.storeLocalBook(
                 VaultSession.requireKey(),

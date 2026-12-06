@@ -85,7 +85,17 @@ object MhtParser {
         val t0 = System.currentTimeMillis()
         val message = runCatching {
             val builder = DefaultMessageBuilder()
-            builder.setMimeEntityConfig(MimeConfig.PERMISSIVE)
+            // PERMISSIVE 的 maxLineLen 仍有限(100KB 量级), Grok/Edge 的页面里
+            // 常有几百 KB 的超长内联行(SVG/JSON), 超过就被截断 -> 后面的正文全丢.
+            // 这里直接放到最大.
+            val config = MimeConfig.Builder()
+                .setMaxLineLen(Int.MAX_VALUE)
+                .setMaxHeaderLen(1_000_000)
+                .setMaxHeaderCount(20_000)
+                .setMaxContentLen(Long.MAX_VALUE)
+                .setHeadlessParsing(null)
+                .build()
+            builder.setMimeEntityConfig(config)
             builder.parseMessage(ByteArrayInputStream(bytes))
         }.getOrElse {
             LogUtils.d(TAG, "mime4j parse failed: ${it.message}")
@@ -94,6 +104,7 @@ object MhtParser {
         val mimeCost = System.currentTimeMillis() - t0
         val htmlParts = arrayListOf<String>()
         collectHtmlParts(message, htmlParts)
+        LogUtils.d(TAG, "htmlParts sizes=${htmlParts.map { it.length }}")
         if (htmlParts.isEmpty()) {
             return findPlainText(message)?.takeIf { it.isNotBlank() }
         }
@@ -115,7 +126,7 @@ object MhtParser {
     }
 
     /** 最多合并几个 html 分段, 防止 frameset 站点拼出超长文本 */
-    private const val MAX_HTML_PARTS = 5
+    private const val MAX_HTML_PARTS = 20
 
     /**
      * 递归收集所有 text/html 分段.
