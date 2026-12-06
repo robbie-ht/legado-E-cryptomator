@@ -26,8 +26,8 @@
     </group>
 
     <item
-        android:id="@+id/menu_markdown_preview"
-        android:title="@string/markdown_preview" />
+        android:id="@+id/menu_markdown_render"
+        android:title="@string/markdown_switch_render" />
 
     <item
         android:id="@+id/menu_translate_book"

@@ -36,6 +36,7 @@ import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookProgress
 import io.legado.app.data.entities.BookSource
 import io.legado.app.exception.NoStackTraceException
+import io.legado.app.help.book.MdEngine
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.IntentData
 import io.legado.app.help.TTS
@@ -284,7 +285,7 @@ class ReadBookActivity : BaseReadBookActivity(),
      */
     private fun redirectToMarkdownEngineIfNeeded(): Boolean {
         if (getPrefString(io.legado.app.constant.PreferKey.mdEngine)
-            == MarkdownReaderActivity.ENGINE_TEXT
+            == MdEngine.TEXT
         ) {
             return false
         }
@@ -521,12 +522,12 @@ class ReadBookActivity : BaseReadBookActivity(),
                 )
             }
 
-            R.id.menu_markdown_preview -> {
+            R.id.menu_markdown_render -> {
                 binding.readMenu.runMenuOut()
                 val book = ReadBook.book
                 if (book != null) {
                     // 记住选择, 下次这本书直接进渲染引擎
-                    putPrefString(PreferKey.mdEngine, MarkdownReaderActivity.ENGINE_RENDER)
+                    putPrefString(PreferKey.mdEngine, MdEngine.RENDER)
                     startActivity<io.legado.app.ui.book.rich.RichReaderActivity> {
                         putExtra("bookUrl", book.bookUrl)
                     }

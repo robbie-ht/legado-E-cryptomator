@@ -40,6 +40,7 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import io.legado.app.R
 import io.legado.app.constant.AppConst
 import io.legado.app.data.entities.Book
+import io.legado.app.help.book.MdEngine
 import io.legado.app.help.IntentHelp
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.isImage
@@ -49,7 +50,6 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.book.audio.AudioPlayActivity
 import io.legado.app.ui.video.VideoPlayerActivity
 import io.legado.app.ui.book.manga.ReadMangaActivity
-import io.legado.app.ui.book.read.MarkdownReaderActivity
 import io.legado.app.ui.book.read.ReadBookActivity
 import splitties.systemservices.clipboardManager
 import splitties.systemservices.connectivityManager
@@ -76,7 +76,7 @@ fun Context.startActivityForBook(
         // 富文本格式(md 及以后注册的格式): 按偏好选渲染引擎或文本引擎
         book.isLocal && io.legado.app.ui.book.rich.RichFormatRegistry
             .supports(book.originName) ->
-            if (getPrefString(PreferKey.mdEngine) == MarkdownReaderActivity.ENGINE_TEXT) {
+            if (getPrefString(PreferKey.mdEngine) == MdEngine.TEXT) {
                 ReadBookActivity::class.java
             } else {
                 io.legado.app.ui.book.rich.RichReaderActivity::class.java

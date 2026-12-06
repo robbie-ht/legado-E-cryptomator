@@ -349,13 +349,6 @@
             android:exported="false"
             android:theme="@style/AppTheme.Light" />
 
-        <!-- Markdown 渲染阅读 -->
-        <activity
-            android:name=".ui.book.read.MarkdownReaderActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden"
-            android:exported="false"
-            android:theme="@style/AppTheme.Light" />
-
         <!-- 文字处理 -->
         <activity
             android:name=".receiver.SharedReceiverActivity"

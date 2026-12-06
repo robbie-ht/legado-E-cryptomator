@@ -8,6 +8,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
+import io.legado.app.help.book.MdEngine
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.PreferKey
@@ -16,7 +17,6 @@ import io.legado.app.data.entities.Book
 import io.legado.app.databinding.ActivityRichReaderBinding
 import io.legado.app.databinding.DialogRichStyleBinding
 import io.legado.app.model.localBook.LocalBook
-import io.legado.app.ui.book.read.MarkdownReaderActivity
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.utils.LogUtils
 import io.legado.app.utils.getPrefString
@@ -70,7 +70,7 @@ class RichReaderActivity : BaseActivity<ActivityRichReaderBinding>() {
         binding.btnStyle.setOnClickListener { showStyleDialog() }
         binding.btnTextMode.setOnClickListener {
             val b = book ?: return@setOnClickListener
-            putPrefString(PreferKey.mdEngine, MarkdownReaderActivity.ENGINE_TEXT)
+            putPrefString(PreferKey.mdEngine, MdEngine.TEXT)
             startActivity<ReadBookActivity> { putExtra("bookUrl", b.bookUrl) }
             finish()
         }

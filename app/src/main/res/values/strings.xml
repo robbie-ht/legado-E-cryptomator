@@ -1455,7 +1455,6 @@
     <string name="markdown_book_missing">找不到这本书</string>
 
     <!--Markdown 预览-->
-    <string name="markdown_preview">Markdown 渲染</string>
     <string name="markdown_load_failed">读取 Markdown 失败</string>
 
     <string name="markdown_switch_text">切换到文本阅读（分章/朗读）</string>
