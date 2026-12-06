@@ -1450,4 +1450,11 @@
 
     <string name="update_on_beta_hint">当前是测试版（比正式版 %1$s 新）。要跟随测试版更新，请把「更新渠道」切到测试版。</string>
     <string name="check_update_latest_ver">已是最新版本（%1$s）</string>
+
+    <!--Markdown 阅读器-->
+    <string name="markdown_book_missing">找不到这本书</string>
+
+    <!--Markdown 预览-->
+    <string name="markdown_preview">Markdown 渲染</string>
+    <string name="markdown_load_failed">读取 Markdown 失败</string>
 </resources>

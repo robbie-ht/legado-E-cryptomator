@@ -293,18 +293,6 @@ object LocalBook {
                 text.toByteArray(Charsets.UTF_8).inputStream(),
                 sourceUrl
             )
-        } else if (fileName.endsWith(".md", true) || fileName.endsWith(".markdown", true)) {
-            // Markdown 文件: 去掉标记后按 txt 阅读
-            val raw = uri.inputStream(appCtx).getOrNull()?.use {
-                String(it.readBytes(), Charsets.UTF_8)
-            } ?: throw EmptyFileException(fileName)
-            val text = io.legado.app.help.translate.MarkdownText.toPlainText(raw)
-            fileNameInVault = fileName.substringBeforeLast('.') + ".txt"
-            bookUrl = VaultStorage.storeLocalBook(
-                VaultSession.requireKey(),
-                text.toByteArray(Charsets.UTF_8).inputStream(),
-                sourceUrl
-            )
         } else {
             bookUrl = VaultStorage.storeLocalBook(
                 VaultSession.requireKey(),

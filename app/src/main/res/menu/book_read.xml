@@ -26,6 +26,10 @@
     </group>
 
     <item
+        android:id="@+id/menu_markdown_preview"
+        android:title="@string/markdown_preview" />
+
+    <item
         android:id="@+id/menu_translate_book"
         android:title="@string/translate_book" />
 

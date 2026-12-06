@@ -495,6 +495,15 @@ class ReadBookActivity : BaseReadBookActivity(),
                 )
             }
 
+            R.id.menu_markdown_preview -> {
+                binding.readMenu.runMenuOut()
+                ReadBook.book?.let {
+                    showDialogFragment(
+                        io.legado.app.ui.widget.dialog.MarkdownPreviewDialog(it)
+                    )
+                }
+            }
+
             R.id.menu_translate_book -> {
                 binding.readMenu.runMenuOut()
                 TranslateBookAction.start(this)
