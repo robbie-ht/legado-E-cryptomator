@@ -40,9 +40,9 @@
 
 ### 4. 导入即加密
 
-本地 TXT/EPUB/PDF/MOBI/**MHT/MHTML**、压缩包内书籍、在线文件、WebDAV 下载，全部**流式加密**写入保险库，公共目录不留明文。
+本地 TXT/EPUB/PDF/MOBI/Markdown、压缩包内书籍、在线文件、WebDAV 下载，全部**流式加密**写入保险库，公共目录不留明文。
 
-**MHT/MHTML 支持**：单文件网页（MIME multipart，内含 HTML + base64/quoted-printable 编码的图片资源）导入时自动抽取正文转成纯文本，再按 TXT 目录规则分章，可直接阅读、朗读、缓存。
+**Markdown 支持**：阅读界面右上角菜单 →「Markdown 渲染」，用 Markwon 按语义渲染标题、粗体斜体、代码块、列表、引用、表格、图片。
 
 ### 5. 书源加书架自动加密缓存
 

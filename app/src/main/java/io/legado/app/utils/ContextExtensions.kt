@@ -3,6 +3,7 @@
 package io.legado.app.utils
 
 import android.annotation.SuppressLint
+import io.legado.app.constant.PreferKey
 import android.app.Activity
 import android.app.PendingIntent
 import android.app.PendingIntent.FLAG_MUTABLE
@@ -48,6 +49,7 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.book.audio.AudioPlayActivity
 import io.legado.app.ui.video.VideoPlayerActivity
 import io.legado.app.ui.book.manga.ReadMangaActivity
+import io.legado.app.ui.book.read.MarkdownReaderActivity
 import io.legado.app.ui.book.read.ReadBookActivity
 import splitties.systemservices.clipboardManager
 import splitties.systemservices.connectivityManager
@@ -71,6 +73,15 @@ fun Context.startActivityForBook(
         book.isVideo -> VideoPlayerActivity::class.java
         book.isAudio -> AudioPlayActivity::class.java
         !book.isLocal && book.isImage && AppConfig.showMangaUi -> ReadMangaActivity::class.java
+        // Markdown: 按用户选择的引擎打开(渲染视图 / 文本阅读)
+        book.isLocal && (book.originName.endsWith(".md", true)
+                || book.originName.endsWith(".markdown", true)) ->
+            if (getPrefString(PreferKey.mdEngine) == MarkdownReaderActivity.ENGINE_TEXT) {
+                ReadBookActivity::class.java
+            } else {
+                MarkdownReaderActivity::class.java
+            }
+
         else -> ReadBookActivity::class.java
     }
     val intent = Intent(this, cls)

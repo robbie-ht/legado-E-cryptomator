@@ -394,18 +394,22 @@ object BookHelp {
      * 读取章节内容
      */
     fun getContent(book: Book, bookChapter: BookChapter): String? {
-        VaultStorage.readChapter(
-            VaultSession.requireKey(),
-            book,
-            bookChapter.getFileName()
-        )?.let { return it }
-        // 兼容旧版本遗留的明文缓存: 读到后立即加密并删除明文
+        // 本地书籍的正文直接来自文件(可能刚被重新导入覆盖过),
+        // 不能走章节缓存, 否则读到的是上一次解析的旧内容
+        if (!book.isLocal) {
+            VaultStorage.readChapter(
+                VaultSession.requireKey(),
+                book,
+                bookChapter.getFileName()
+            )?.let { return it }
+        }
+        // 兼容旧版本遗留的明文缓存: 读到后立即加密并删除明文(仅非本地书)
         val file = downloadDir.getFile(
             cacheFolderName,
             book.getFolderName(),
             bookChapter.getFileName()
         )
-        if (file.exists()) {
+        if (!book.isLocal && file.exists()) {
             val string = file.readText()
             file.delete()
             if (string.isEmpty()) {

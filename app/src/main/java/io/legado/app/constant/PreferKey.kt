@@ -2,6 +2,8 @@ package io.legado.app.constant
 
 @Suppress("ConstPropertyName")
 object PreferKey {
+    // Markdown 阅读引擎: render=渲染视图, text=文本阅读
+    const val mdEngine = "mdEngine"
     const val language = "language"
     const val fontScale = "fontScale"
     const val themeMode = "themeMode"

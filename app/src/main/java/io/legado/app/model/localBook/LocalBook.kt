@@ -105,6 +105,25 @@ object LocalBook {
         throw FileNotFoundException("${uri.path} 文件不存在")
     }
 
+    /**
+     * 书籍内容版本(仅本地书籍有意义):
+     * 保险库书用 mtime+长度, 外部文件用 mtime; 用于判断派生缓存是否过期
+     */
+    fun getContentVersion(book: Book): Long {
+        if (VaultStorage.isVaultUrl(book.bookUrl)) {
+            return VaultStorage.contentVersion(book.bookUrl)
+        }
+        return runCatching {
+            val uri = book.bookUrl.toUri()
+            if (uri.isContentScheme()) {
+                DocumentFile.fromSingleUri(appCtx, uri)?.lastModified() ?: 0L
+            } else {
+                val file = File(uri.path!!)
+                if (file.exists()) file.lastModified() * 1_000_003L + file.length() else 0L
+            }
+        }.getOrDefault(0L)
+    }
+
     fun getLastModified(book: Book): Result<Long> {
         if (VaultStorage.isVaultUrl(book.bookUrl)) {
             return kotlin.runCatching { VaultStorage.bookLastModified(book.bookUrl) }
@@ -273,33 +292,11 @@ object LocalBook {
         }
         // 把原始文件加密保存到程序数据目录(保险库), 书架上只保留 vault:// 记录
         val sourceUrl = bookUrl
-        // mht/mhtml: 先抽成纯文本再入库, 之后按 txt 规则分章阅读
-        var fileNameInVault = fileName
-        if (MhtParser.isMht(fileName)) {
-            // 聊天记录/长网页没有章节标题, 自动分节, 否则阅读界面只会显示 1 章
-            val plain = MhtParser.toPlainText(
-                uri.inputStream(appCtx).getOrNull() ?: throw EmptyFileException(fileName)
-            )
-            // AI 对话/网页常带 Markdown, 转成纯文本排版更好读
-            val cleaned = io.legado.app.help.translate.MarkdownText.toPlainText(plain)
-            val text = MhtParser.autoSectionIfNeeded(cleaned)
-            // 让用户看到实际解析出多少内容, 便于判断是文件本身不全还是解析丢内容
-            kotlin.runCatching {
-                appCtx.toastOnUi("网页解析：${plain.length} 字")
-            }
-            fileNameInVault = fileName.substringBeforeLast('.') + ".txt"
-            bookUrl = VaultStorage.storeLocalBook(
-                VaultSession.requireKey(),
-                text.toByteArray(Charsets.UTF_8).inputStream(),
-                sourceUrl
-            )
-        } else {
-            bookUrl = VaultStorage.storeLocalBook(
-                VaultSession.requireKey(),
-                uri,
-                sourceUrl
-            )
-        }
+        bookUrl = VaultStorage.storeLocalBook(
+            VaultSession.requireKey(),
+            uri,
+            sourceUrl
+        )
         var book = appDb.bookDao.getBook(bookUrl)
         if (book == null) {
             val nameAuthor = analyzeNameAuthor(fileName)
@@ -308,7 +305,7 @@ object LocalBook {
                 bookUrl = bookUrl,
                 name = nameAuthor.first,
                 author = nameAuthor.second,
-                originName = fileNameInVault,
+                originName = fileName,
                 latestChapterTime = VaultStorage.bookLastModified(bookUrl),
                 order = appDb.bookDao.minOrder - 1
             )
@@ -349,23 +346,12 @@ object LocalBook {
         fileName: String,
         uniqueKey: String = fileName
     ): Book {
-        // mht/mhtml: 抽成纯文本后入库, 之后按 txt 规则分章
-        val isMht = MhtParser.isMht(fileName)
-        val vaultFileName = if (isMht) fileName.substringBeforeLast('.') + ".txt" else fileName
-        val bookUrl = if (isMht) {
-            val text = MhtParser.toPlainText(inputStream)
-            VaultStorage.storeLocalBook(
-                VaultSession.requireKey(),
-                text.toByteArray(Charsets.UTF_8).inputStream(),
-                uniqueKey
-            )
-        } else {
-            VaultStorage.storeLocalBook(
-                VaultSession.requireKey(),
-                inputStream,
-                uniqueKey
-            )
-        }
+        val vaultFileName = fileName
+        val bookUrl = VaultStorage.storeLocalBook(
+            VaultSession.requireKey(),
+            inputStream,
+            uniqueKey
+        )
         var book = appDb.bookDao.getBook(bookUrl)
         if (book == null) {
             val nameAuthor = analyzeNameAuthor(fileName)

@@ -126,6 +126,8 @@ import io.legado.app.utils.navigationBarGravity
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.observeEventSticky
 import io.legado.app.utils.postEvent
+import io.legado.app.utils.getPrefString
+import io.legado.app.utils.putPrefString
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.startActivity
@@ -276,9 +278,35 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var justInitData: Boolean = false
     private var syncDialog: AlertDialog? = null
 
+    /**
+     * .md / .markdown 书籍在渲染引擎模式下, 不在文本阅读界面停留。
+     * 路由可能因为书架/通知/外部 intent 等不同入口而落空, 这里统一兜住。
+     */
+    private fun redirectToMarkdownEngineIfNeeded(): Boolean {
+        if (getPrefString(io.legado.app.constant.PreferKey.mdEngine)
+            == MarkdownReaderActivity.ENGINE_TEXT
+        ) {
+            return false
+        }
+        val bookUrl = intent.getStringExtra("bookUrl") ?: return false
+        val book = io.legado.app.data.appDb.bookDao.getBook(bookUrl) ?: return false
+        val isMarkdown = book.isLocal && (
+                book.originName.endsWith(".md", true) ||
+                        book.originName.endsWith(".markdown", true)
+                )
+        if (!isMarkdown) return false
+        startActivity<MarkdownReaderActivity> {
+            putExtra("bookUrl", book.bookUrl)
+        }
+        finish()
+        return true
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         super.onActivityCreated(savedInstanceState)
+        // 兜底: .md 书籍如果落到文本阅读界面(从任何入口进来), 直接转去渲染引擎
+        if (redirectToMarkdownEngineIfNeeded()) return
         binding.cursorLeft.setColorFilter(accentColor)
         binding.cursorRight.setColorFilter(accentColor)
         binding.cursorLeft.setOnTouchListener(this)
@@ -497,10 +525,14 @@ class ReadBookActivity : BaseReadBookActivity(),
 
             R.id.menu_markdown_preview -> {
                 binding.readMenu.runMenuOut()
-                ReadBook.book?.let {
-                    showDialogFragment(
-                        io.legado.app.ui.widget.dialog.MarkdownPreviewDialog(it)
-                    )
+                val book = ReadBook.book
+                if (book != null) {
+                    // 记住选择, 下次这本书直接进渲染引擎
+                    putPrefString(PreferKey.mdEngine, MarkdownReaderActivity.ENGINE_RENDER)
+                    startActivity<MarkdownReaderActivity> {
+                        putExtra("bookUrl", book.bookUrl)
+                    }
+                    finish()
                 }
             }
 

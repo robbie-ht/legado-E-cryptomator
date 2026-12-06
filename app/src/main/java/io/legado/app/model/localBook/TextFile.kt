@@ -25,8 +25,8 @@ import kotlin.math.min
 
 class TextFile(private var book: Book) {
 
-    /** 创建时文件的修改时间: 文件被覆盖重写后需要重建解析结果 */
-    private val sourceLastModified: Long = LocalBook.getLastModified(book).getOrDefault(0)
+    /** 创建时源文件的内容版本: 文件被覆盖重写后需要重建解析结果 */
+    private val sourceVersion: Long = LocalBook.getContentVersion(book)
 
     @Suppress("ConstPropertyName")
     companion object {
@@ -37,9 +37,9 @@ class TextFile(private var book: Book) {
 
         @Synchronized
         private fun getTextFile(book: Book): TextFile {
-            // 文件被重新导入覆盖后 mtime 会变, 必须重建, 否则会沿用旧的 charset/目录
-            val lastModified = LocalBook.getLastModified(book).getOrDefault(0)
-            val changed = textFile?.sourceLastModified != lastModified
+            // 文件被重新导入覆盖后内容版本会变, 必须重建, 否则会沿用旧的 charset/目录
+            val version = LocalBook.getContentVersion(book)
+            val changed = textFile?.sourceVersion != version
             if (textFile == null || changed || textFile?.book?.bookUrl != book.bookUrl || book.isLocalModified()) {
                 textFile = TextFile(book)
                 return textFile!!

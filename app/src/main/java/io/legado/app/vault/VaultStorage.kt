@@ -129,6 +129,28 @@ object VaultStorage {
         return if (f.exists()) f.lastModified() else 0
     }
 
+    /**
+     * 书籍内容的版本标识.
+     * 用 mtime + 文件长度组合: 同一秒内覆盖写入时 mtime 可能不变,
+     * 但长度通常会变; 两者一起基本可以唯一确定"这份内容"。
+     * 所有派生缓存(vaultwork 副本 / TextFile 解析结果 / 封面)都用它判断是否过期。
+     */
+    fun contentVersion(bookUrl: String): Long {
+        val f = bookFile(bookUrl)
+        if (!f.exists()) return 0
+        return f.lastModified() * 1_000_003L + f.length()
+    }
+
+    /** 版本戳旁路文件, 记录某个派生缓存生成时的内容版本 */
+    private fun versionStamp(file: File): File = File(file.absolutePath + ".ver")
+
+    private fun readVersionStamp(file: File): Long =
+        runCatching { versionStamp(file).readText().trim().toLong() }.getOrDefault(-1L)
+
+    private fun writeVersionStamp(file: File, version: Long) {
+        runCatching { versionStamp(file).writeText(version.toString()) }
+    }
+
     fun isBookStored(bookUrl: String): Boolean = bookFile(bookUrl).exists()
 
     /**
@@ -138,11 +160,10 @@ object VaultStorage {
     fun materialize(keyByte: ByteArray, bookUrl: String, originName: String): File {
         val target = File(workDir(), "books/" + idOfVaultBook(bookUrl) + suffixOf(originName))
         val src = bookFile(bookUrl)
-        // 源文件比临时副本新(重新导入覆盖过)时必须重新解密,
-        // 否则会一直读到旧的解密结果
-        if (target.exists() && target.length() > 0 &&
-            (!src.exists() || target.lastModified() >= src.lastModified())
-        ) {
+        val version = contentVersion(bookUrl)
+        // 用版本戳判断临时副本是否还是"这份内容"的,
+        // 比单纯比 mtime 可靠(同秒覆盖、文件系统精度不够都不会误判)
+        if (target.exists() && target.length() > 0 && readVersionStamp(target) == version) {
             return target
         }
         if (!src.exists()) {
@@ -160,6 +181,7 @@ object VaultStorage {
             tmp.copyTo(target, overwrite = true)
             tmp.delete()
         }
+        writeVersionStamp(target, version)
         return target
     }
 

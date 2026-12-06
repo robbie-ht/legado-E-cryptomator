@@ -1457,4 +1457,7 @@
     <!--Markdown 预览-->
     <string name="markdown_preview">Markdown 渲染</string>
     <string name="markdown_load_failed">读取 Markdown 失败</string>
+
+    <string name="markdown_switch_text">切换到文本阅读（分章/朗读）</string>
+    <string name="markdown_switch_render">切换到 Markdown 渲染</string>
 </resources>
