@@ -246,6 +246,8 @@ dependencies {
     //MHT/MIME 解析
     implementation(libs.mime4j.core)
     implementation(libs.mime4j.dom)
+    //MHT 正文提取(Readability 算法)
+    implementation(libs.readability4j)
 
     //规则相关
     implementation(libs.jsoup)

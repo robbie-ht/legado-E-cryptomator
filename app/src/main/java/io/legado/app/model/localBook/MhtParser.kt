@@ -59,33 +59,48 @@ object MhtParser {
             return null
         }
         val mimeCost = System.currentTimeMillis() - t0
-        val html = findHtml(message) ?: findPlainText(message) ?: return null
+        val htmlParts = arrayListOf<String>()
+        collectHtmlParts(message, htmlParts)
+        if (htmlParts.isEmpty()) {
+            return findPlainText(message)?.takeIf { it.isNotBlank() }
+        }
+        val baseUrl = message.subject?.takeIf { it.startsWith("http", true) }
         val t1 = System.currentTimeMillis()
-        val text = htmlToText(html)
+        // 多个 html 分段(frameset/iframe)合并, 避免只取到一小块
+        val text = htmlParts
+            .take(MAX_HTML_PARTS)
+            .mapNotNull { htmlToText(it, baseUrl)?.takeIf { t -> t.isNotBlank() } }
+            .distinct()
+            .joinToString("\n\n")
+            .trim()
         LogUtils.d(
             TAG,
             "mime4j=${mimeCost}ms, html2text=${System.currentTimeMillis() - t1}ms, " +
-                    "html=${html.length} chars"
+                    "parts=${htmlParts.size}, html=${htmlParts.sumOf { it.length }} chars"
         )
         return text.takeIf { it.isNotBlank() && !looksLikeMime(it) }
     }
 
+    /** 最多合并几个 html 分段, 防止 frameset 站点拼出超长文本 */
+    private const val MAX_HTML_PARTS = 5
+
     /**
-     * 递归找 text/html 分段, mime4j 已按 charset 解码内容
+     * 递归收集所有 text/html 分段.
+     * 先看类型再取 body: 访问 body 会触发该分段解码, 网页快照常有上百个
+     * CSS/图片分段, 逐个解码会非常慢.
      */
-    private fun findHtml(entity: Entity): String? {
-        // 先看类型再取 body: 访问 body 会触发该分段解码,
-        // 一个网页快照常有上百个 CSS/图片分段, 逐个解码会非常慢
+    private fun collectHtmlParts(entity: Entity, out: MutableList<String>) {
+        if (out.size >= MAX_HTML_PARTS) return
         val mimeType = entity.mimeType.orEmpty()
         if (mimeType.startsWith("multipart/", true)) {
-            val body = entity.body as? Multipart ?: return null
-            body.bodyParts.forEach { part ->
-                findHtml(part)?.let { return it }
-            }
-            return null
+            val body = entity.body as? Multipart ?: return
+            body.bodyParts.forEach { part -> collectHtmlParts(part, out) }
+            return
         }
-        if (!mimeType.contains("text/html", true)) return null
-        return (entity.body as? TextBody)?.let { readTextBody(it) }
+        if (!mimeType.contains("text/html", true)) return
+        (entity.body as? TextBody)?.let { textBody ->
+            readTextBody(textBody)?.takeIf { it.isNotBlank() }?.let { out.add(it) }
+        }
     }
 
     /**
@@ -112,10 +127,33 @@ object MhtParser {
             val head = String(bytes, Charsets.ISO_8859_1).take(4096)
             Regex("(?i)charset\\s*=\\s*[\"']?([\\w-]+)").find(head)?.groupValues?.get(1)
         }
-        val charset = runCatching {
-            java.nio.charset.Charset.forName(charsetName ?: "utf-8")
-        }.getOrDefault(Charsets.UTF_8)
-        return String(bytes, charset)
+        // 1) 头和 meta 明确声明了 charset, 直接按它解
+        if (!charsetName.isNullOrBlank()) {
+            runCatching { String(bytes, java.nio.charset.Charset.forName(charsetName)) }
+                .getOrNull()?.let { return it }
+        }
+        // 2) 能按 UTF-8 严格解码就当 UTF-8(最保险, 不会误判)
+        runCatching {
+            java.nio.charset.Charset.forName("UTF-8").newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(bytes))
+                .toString()
+        }.getOrNull()?.let { return it }
+        // 3) ICU 检测. 注意: 能走到这里说明「严格 UTF-8 解码已经失败」,
+        //    所以检测器再报 UTF-8/US-ASCII 一定是误判(短文本很常见), 按 GBK 处理
+        var detected = runCatching {
+            io.legado.app.utils.EncodingDetect.getEncode(bytes)
+        }.getOrNull()
+        if (detected.isNullOrBlank()
+            || detected.equals("UTF-8", true)
+            || detected.equals("US-ASCII", true)
+        ) {
+            detected = "GBK"
+        }
+        return runCatching {
+            String(bytes, java.nio.charset.Charset.forName(detected))
+        }.getOrElse { String(bytes, Charsets.ISO_8859_1) }
     }
 
     private fun findPlainText(entity: Entity): String? {
@@ -351,6 +389,11 @@ object MhtParser {
     /** 超过这个长度改用轻量提取, 避免构建 DOM */
     private const val FAST_TEXT_THRESHOLD = 100_000
 
+    /** readability 结果短于这个长度, 认为没抽到正文 */
+    private const val MIN_ARTICLE_LEN = 80
+
+    private const val DEFAULT_BASE_URL = "http://localhost/" 
+
     /**
      * 轻量 HTML 取文本: 只做标签剥离 + 实体解码, 不建 DOM.
      * 网页快照 300KB 量级可省掉大半解析时间.
@@ -380,7 +423,35 @@ object MhtParser {
 
     // ---------------------------------------------------------------- HTML 转文本
 
-    private fun htmlToText(html: String): String {
+    /**
+     * HTML 转纯文本.
+     * 先用 Readability 抽正文(去掉导航/侧栏/广告/"本文地址"这类噪音),
+     * 抽不出来再退回整页转文本.
+     */
+    private fun htmlToText(html: String, baseUrl: String? = null): String {
+        if (html.isBlank()) return ""
+        extractArticle(html, baseUrl)?.let { if (it.length >= MIN_ARTICLE_LEN) return it }
+        return pageToText(html)
+    }
+
+    /** Readability 抽正文, 失败返回 null */
+    private fun extractArticle(html: String, baseUrl: String?): String? {
+        return runCatching {
+            val url = baseUrl?.takeIf { it.startsWith("http", true) } ?: DEFAULT_BASE_URL
+            val doc = Jsoup.parse(html, url)
+            val article = net.dankito.readability4j.Readability4J(url, doc).parse()
+            val content = article?.content
+            if (content.isNullOrBlank()) return null
+            val text = pageToText(content)
+            LogUtils.d(TAG, "readability: html=${html.length} -> article=${text.length} chars")
+            text.takeIf { it.isNotBlank() }
+        }.getOrElse {
+            LogUtils.d(TAG, "readability failed: ${it.message}")
+            null
+        }
+    }
+
+    private fun pageToText(html: String): String {
         if (html.isBlank()) return ""
         // 大文档(网页快照常见 300KB+)构建 DOM 很慢, 直接按标签切更快
         if (html.length > FAST_TEXT_THRESHOLD) {

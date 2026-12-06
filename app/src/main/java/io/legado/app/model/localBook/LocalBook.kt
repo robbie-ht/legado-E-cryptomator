@@ -310,8 +310,14 @@ object LocalBook {
             upBookInfo(book)
             // 触发 isLocalModified
             book.latestChapterTime = 0
+            // 内容被重新解析过, 旧的编码检测结果不再适用, 清空让它重新检测
+            book.charset = null
+            // 持久化, 否则重启后仍按旧时间判断, 可能继续用旧解析结果
+            book.save()
             //已有书籍说明是更新,删除原有目录
             appDb.bookChapterDao.delByBook(bookUrl)
+            // 清掉进程内的正文解析缓存, 保证下次读到的是重新解析后的内容
+            TextFile.clear()
         }
         return book
     }
@@ -494,6 +500,9 @@ object LocalBook {
 
     fun deleteBook(book: Book, deleteOriginal: Boolean) {
         kotlin.runCatching {
+            // 清掉进程内的正文解析缓存(含检测出的 charset),
+            // 否则重新导入同名文件时会用旧编码解码新内容, 出现乱码
+            TextFile.clear()
             BookHelp.clearCache(book)
             if (!book.coverUrl.isNullOrEmpty()) {
                 FileUtils.delete(book.coverUrl!!)

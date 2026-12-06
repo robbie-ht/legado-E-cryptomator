@@ -25,6 +25,9 @@ import kotlin.math.min
 
 class TextFile(private var book: Book) {
 
+    /** 创建时文件的修改时间: 文件被覆盖重写后需要重建解析结果 */
+    private val sourceLastModified: Long = LocalBook.getLastModified(book).getOrDefault(0)
+
     @Suppress("ConstPropertyName")
     companion object {
         private val padRegex = "^[\\n\\s]+".toRegex()
@@ -34,7 +37,10 @@ class TextFile(private var book: Book) {
 
         @Synchronized
         private fun getTextFile(book: Book): TextFile {
-            if (textFile == null || textFile?.book?.bookUrl != book.bookUrl || book.isLocalModified()) {
+            // 文件被重新导入覆盖后 mtime 会变, 必须重建, 否则会沿用旧的 charset/目录
+            val lastModified = LocalBook.getLastModified(book).getOrDefault(0)
+            val changed = textFile?.sourceLastModified != lastModified
+            if (textFile == null || changed || textFile?.book?.bookUrl != book.bookUrl || book.isLocalModified()) {
                 textFile = TextFile(book)
                 return textFile!!
             }
@@ -72,6 +78,25 @@ class TextFile(private var book: Book) {
 
     private var charset: Charset = book.fileCharset()
 
+    /**
+     * 解码正文.
+     * 数据库里记的/自动检测出的 charset 可能是旧的(重新导入同名文件时会沿用),
+     * 这时用错误编码解码 UTF-8 内容就成乱码. 这里加一道保险:
+     * 当前编码不是 UTF-8, 但这段字节能被 UTF-8 严格解码 -> 按 UTF-8.
+     */
+    private fun decode(bytes: ByteArray, offset: Int = 0, length: Int = bytes.size): String {
+        if (!charset.name().equals("UTF-8", true)) {
+            runCatching {
+                Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                    .decode(java.nio.ByteBuffer.wrap(bytes, offset, length))
+                    .toString()
+            }.getOrNull()?.let { return it }
+        }
+        return String(bytes, offset, length, charset)
+    }
+
     private var txtBuffer: ByteArray? = null
     private var bufferStart = -1L
     private var bufferEnd = -1L
@@ -98,7 +123,7 @@ class TextFile(private var book: Book) {
                 }
                 charset = book.fileCharset()
                 if (book.tocUrl.isBlank() || modified) {
-                    val blockContent = String(buffer, 0, length, charset)
+                    val blockContent = decode(buffer, 0, length)
                     val tocRule = getTocRule(blockContent)
                     book.tocUrl = tocRule?.let { it.rule + spaceChars + it.replacement } ?: ""
                 }
@@ -148,7 +173,7 @@ class TextFile(private var book: Book) {
             )
         }
 
-        return String(buffer, charset)
+        return decode(buffer)
             //.substringAfter(chapter.title) //之前裁切没有间隙，所以正文保留了标题，需要在这儿去掉
             .replace(padRegex, "　　")
     }
@@ -194,7 +219,7 @@ class TextFile(private var book: Book) {
                     }
                 }
                 //将数据转换成String, 不能超过length
-                blockContent = String(buffer, 0, end, charset)
+                blockContent = decode(buffer, 0, end)
                 buffer.copyInto(buffer, 0, end, bufferStart + length)
                 bufferStart = bufferStart + length - end
                 length = end
@@ -447,7 +472,7 @@ class TextFile(private var book: Book) {
                                 break
                             }
                         }
-                        val content = String(buffer, chapterOffset, end - chapterOffset, charset)
+                        val content = decode(buffer, chapterOffset, end - chapterOffset)
                         bookWordCount += content.length
                         lastChapterWordCount = content.length
                         val chapter = BookChapter()
@@ -471,7 +496,7 @@ class TextFile(private var book: Book) {
                 curOffset += length.toLong()
             }
             //设置结尾章节
-            val content = String(buffer, 0, bufferStart, charset)
+            val content = decode(buffer, 0, bufferStart)
             bookWordCount += content.length
             if (bufferStart > 100 || toc.isEmpty()) {
                 val chapter = BookChapter()

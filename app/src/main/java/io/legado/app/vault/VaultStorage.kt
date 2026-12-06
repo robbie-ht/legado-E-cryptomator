@@ -89,6 +89,7 @@ object VaultStorage {
                 VaultCrypto.encryptStream(keyByte, input, out)
             }
         }
+        dropWorkCopy(bookUrl)
         return bookUrl
     }
 
@@ -103,7 +104,19 @@ object VaultStorage {
                 VaultCrypto.encryptStream(keyByte, ins, out)
             }
         }
+        dropWorkCopy(bookUrl)
         return bookUrl
+    }
+
+    /** 删掉这本书在解密工作目录里的临时副本 */
+    @Synchronized
+    fun dropWorkCopy(bookUrl: String) {
+        runCatching {
+            val id = idOfVaultBook(bookUrl)
+            File(workDir(), "books").listFiles()?.forEach { f ->
+                if (f.name.startsWith("$id.")) f.delete()
+            }
+        }
     }
 
     fun deleteBook(bookUrl: String) {
@@ -124,10 +137,14 @@ object VaultStorage {
     @Synchronized
     fun materialize(keyByte: ByteArray, bookUrl: String, originName: String): File {
         val target = File(workDir(), "books/" + idOfVaultBook(bookUrl) + suffixOf(originName))
-        if (target.exists() && target.length() > 0) {
+        val src = bookFile(bookUrl)
+        // 源文件比临时副本新(重新导入覆盖过)时必须重新解密,
+        // 否则会一直读到旧的解密结果
+        if (target.exists() && target.length() > 0 &&
+            (!src.exists() || target.lastModified() >= src.lastModified())
+        ) {
             return target
         }
-        val src = bookFile(bookUrl)
         if (!src.exists()) {
             throw VaultException("书籍的加密文件不存在，可能已被删除，请重新导入这本书")
         }
