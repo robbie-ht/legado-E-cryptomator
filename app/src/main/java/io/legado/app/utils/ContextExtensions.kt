@@ -73,13 +73,13 @@ fun Context.startActivityForBook(
         book.isVideo -> VideoPlayerActivity::class.java
         book.isAudio -> AudioPlayActivity::class.java
         !book.isLocal && book.isImage && AppConfig.showMangaUi -> ReadMangaActivity::class.java
-        // Markdown: 按用户选择的引擎打开(渲染视图 / 文本阅读)
-        book.isLocal && (book.originName.endsWith(".md", true)
-                || book.originName.endsWith(".markdown", true)) ->
+        // 富文本格式(md 及以后注册的格式): 按偏好选渲染引擎或文本引擎
+        book.isLocal && io.legado.app.ui.book.rich.RichFormatRegistry
+            .supports(book.originName) ->
             if (getPrefString(PreferKey.mdEngine) == MarkdownReaderActivity.ENGINE_TEXT) {
                 ReadBookActivity::class.java
             } else {
-                MarkdownReaderActivity::class.java
+                io.legado.app.ui.book.rich.RichReaderActivity::class.java
             }
 
         else -> ReadBookActivity::class.java

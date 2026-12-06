@@ -342,6 +342,13 @@
             android:configChanges="orientation|screenSize"
             android:hardwareAccelerated="true"
             android:theme="@style/AppTheme.Transparent" />
+        <!-- 富文本阅读(可扩展格式) -->
+        <activity
+            android:name=".ui.book.rich.RichReaderActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false"
+            android:theme="@style/AppTheme.Light" />
+
         <!-- Markdown 渲染阅读 -->
         <activity
             android:name=".ui.book.read.MarkdownReaderActivity"

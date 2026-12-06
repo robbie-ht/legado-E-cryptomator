@@ -290,12 +290,10 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
         val bookUrl = intent.getStringExtra("bookUrl") ?: return false
         val book = io.legado.app.data.appDb.bookDao.getBook(bookUrl) ?: return false
-        val isMarkdown = book.isLocal && (
-                book.originName.endsWith(".md", true) ||
-                        book.originName.endsWith(".markdown", true)
-                )
+        val isMarkdown = book.isLocal &&
+                io.legado.app.ui.book.rich.RichFormatRegistry.supports(book.originName)
         if (!isMarkdown) return false
-        startActivity<MarkdownReaderActivity> {
+        startActivity<io.legado.app.ui.book.rich.RichReaderActivity> {
             putExtra("bookUrl", book.bookUrl)
         }
         finish()
@@ -529,7 +527,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                 if (book != null) {
                     // 记住选择, 下次这本书直接进渲染引擎
                     putPrefString(PreferKey.mdEngine, MarkdownReaderActivity.ENGINE_RENDER)
-                    startActivity<MarkdownReaderActivity> {
+                    startActivity<io.legado.app.ui.book.rich.RichReaderActivity> {
                         putExtra("bookUrl", book.bookUrl)
                     }
                     finish()

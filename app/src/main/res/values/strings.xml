@@ -1460,4 +1460,24 @@
 
     <string name="markdown_switch_text">切换到文本阅读（分章/朗读）</string>
     <string name="markdown_switch_render">切换到 Markdown 渲染</string>
+
+    <!--富文本阅读器-->
+    <string name="rich_toc">目录</string>
+    <string name="rich_toc_empty">这份文档没有可用的目录</string>
+    <string name="rich_bookmark_list">书签</string>
+    <string name="rich_bookmark_add">加书签</string>
+    <string name="rich_bookmark_added">已添加书签</string>
+    <string name="rich_bookmark_exists">这个位置已经有书签了</string>
+    <string name="rich_bookmark_none">还没有书签</string>
+    <string name="rich_bookmark_clear">全部清除</string>
+    <string name="rich_bookmark_cleared">书签已清除</string>
+    <string name="rich_bookmark_unnamed">未命名位置</string>
+    <string name="rich_style">排版</string>
+    <string name="rich_font_size">字号</string>
+    <string name="rich_line_spacing">行距</string>
+    <string name="rich_margin">页边距</string>
+    <string name="rich_background">背景</string>
+    <string name="rich_text_color">文字颜色</string>
+    <string name="rich_text_mode">文本阅读</string>
+    <string name="rich_unsupported_format">这个格式还没有对应的解析器</string>
 </resources>
