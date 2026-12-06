@@ -70,7 +70,7 @@ class RichReaderActivity : BaseActivity<ActivityRichReaderBinding>() {
         binding.btnStyle.setOnClickListener { showStyleDialog() }
         binding.btnTextMode.setOnClickListener {
             val b = book ?: return@setOnClickListener
-            putPrefString(PreferKey.mdEngine, MdEngine.TEXT)
+            MdEngine.put(this, b.bookUrl, MdEngine.TEXT)
             startActivity<ReadBookActivity> { putExtra("bookUrl", b.bookUrl) }
             finish()
         }

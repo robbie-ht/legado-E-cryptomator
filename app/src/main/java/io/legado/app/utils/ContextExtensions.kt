@@ -76,7 +76,7 @@ fun Context.startActivityForBook(
         // 富文本格式(md 及以后注册的格式): 按偏好选渲染引擎或文本引擎
         book.isLocal && io.legado.app.ui.book.rich.RichFormatRegistry
             .supports(book.originName) ->
-            if (getPrefString(PreferKey.mdEngine) == MdEngine.TEXT) {
+            if (MdEngine.of(this, book.bookUrl) == MdEngine.TEXT) {
                 ReadBookActivity::class.java
             } else {
                 io.legado.app.ui.book.rich.RichReaderActivity::class.java

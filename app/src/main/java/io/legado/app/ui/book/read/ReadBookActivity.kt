@@ -284,12 +284,11 @@ class ReadBookActivity : BaseReadBookActivity(),
      * 路由可能因为书架/通知/外部 intent 等不同入口而落空, 这里统一兜住。
      */
     private fun redirectToMarkdownEngineIfNeeded(): Boolean {
-        if (getPrefString(io.legado.app.constant.PreferKey.mdEngine)
-            == MdEngine.TEXT
-        ) {
+        val bookUrl = intent.getStringExtra("bookUrl") ?: return false
+        // 按书记忆: 只有这本书上次选了文本阅读才不跳
+        if (MdEngine.of(this, bookUrl) == MdEngine.TEXT) {
             return false
         }
-        val bookUrl = intent.getStringExtra("bookUrl") ?: return false
         val book = io.legado.app.data.appDb.bookDao.getBook(bookUrl) ?: return false
         val isMarkdown = book.isLocal &&
                 io.legado.app.ui.book.rich.RichFormatRegistry.supports(book.originName)
@@ -527,7 +526,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                 val book = ReadBook.book
                 if (book != null) {
                     // 记住选择, 下次这本书直接进渲染引擎
-                    putPrefString(PreferKey.mdEngine, MdEngine.RENDER)
+                    MdEngine.put(this, book.bookUrl, MdEngine.RENDER)
                     startActivity<io.legado.app.ui.book.rich.RichReaderActivity> {
                         putExtra("bookUrl", book.bookUrl)
                     }
